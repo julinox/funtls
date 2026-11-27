@@ -2,6 +2,7 @@ package keyexchange
 
 import (
 	"crypto"
+	"fmt"
 
 	"github.com/julinox/funtls/tlssl/names"
 )
@@ -62,4 +63,16 @@ func HashFN(sa uint16) crypto.Hash {
 	}
 
 	return 0
+}
+
+func Hasher(data []byte, fn crypto.Hash) ([]byte, error) {
+
+	switch fn {
+	case crypto.SHA256:
+		fmt.Println("SHALAM 256")
+		pp := fn.New()
+		pp.Sum(data)
+	}
+
+	return nil, nil
 }

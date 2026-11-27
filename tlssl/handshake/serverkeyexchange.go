@@ -1,11 +1,14 @@
 package handshake
 
 import (
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"encoding/binary"
 	"fmt"
 
 	"github.com/julinox/funtls/tlssl"
-	ex "github.com/julinox/funtls/tlssl/extensions"
-	ke "github.com/julinox/funtls/tlssl/keyexchange"
+	kex "github.com/julinox/funtls/tlssl/keyexchange"
 	"github.com/julinox/funtls/tlssl/names"
 )
 
@@ -38,105 +41,43 @@ func (x *xServerKeyExchange) Next() (int, error) {
 func (x *xServerKeyExchange) Handle() error {
 
 	var err error
-	var keyEx ke.KeyExchange
-	//var signSchema sig.Signature
+	var keyEx kex.KeyExchange
 
 	x.tCtx.Lg.Tracef("Running state: %v", x.Name())
 	x.tCtx.Lg.Debugf("Running state: %v", x.Name())
-	dataSG := x.ctx.GetMsgHello().Extensions[ex.EXT_SUPPORTED_GROUPS]
-	dataSA := x.ctx.GetMsgHello().Extensions[ex.EXT_SIGNATURE_ALGORITHMS]
-	sgs := parseSG(dataSG)
-	sas := parseSA(dataSA)
-	cs := x.tCtx.TLSSuite.GetSuite(x.ctx.GetCipherSuite())
-	if cs == nil {
-		return fmt.Errorf("cipher suite get err(%v)", x.Name())
+
+	cipherSuite := x.tCtx.TLSSuite.GetSuite(x.ctx.GetCipherSuite())
+	if cipherSuite == nil {
+		return fmt.Errorf("%v: nil ciphersuite", x.Name())
 	}
 
-	switch cs.Info().KeyExchange {
+	switch cipherSuite.Info().KeyExchange {
 	case names.KX_DHE:
-		keyEx, err = ke.DHEphemeral(sgs, sas)
+		keyEx, err = kex.DHEphemeral(x.ctx.GetGroup())
+
 	default:
-		return fmt.Errorf("%v: unknow server key exchange method", x.Name())
+		return fmt.Errorf("%v: invalidad key exchange method", x.Name())
 	}
 
 	if err != nil {
-		return fmt.Errorf("%v: err", x.Name())
+		return fmt.Errorf("%v: %v", x.Name(), err)
 	}
 
 	if keyEx == nil {
-		return fmt.Errorf("nil key exchange interface")
+		return fmt.Errorf("%v: nil key exchange interface", x.Name())
 	}
 
-	fmt.Println("SA:", sas)
-	fmt.Println("SG:", sgs)
-	//pkey := x.tCtx.CertPKI.GetPrivateKey(x.ctx.GetCertFingerprint())
-	/*signSchema, err = sig.NewSignature(nil)
+	kxParams := keyEx.Params()
+	signBuff, err := x.signature(kxParams)
 	if err != nil {
 		return fmt.Errorf("%v: %v", x.Name(), err)
 	}
 
-	if signSchema == nil {
-		return fmt.Errorf("%v: nil signature schema interface", x.Name())
-	}
-
-	signSchema.SignMe(0xccaa)*/
-	_, err = keyEx.Sign(x.ctx.GetCertFingerprint(), x.tCtx.CertPKI)
-	if err != nil {
-		return fmt.Errorf("%v: %v", x.Name(), err)
-	}
-
-	if x.tCtx.OptClientAuth {
-		x.nextState = CERTIFICATEREQUEST
-	} else {
-		x.nextState = SERVERHELLODONE
-	}
-
-	return nil
-}
-
-// Handle antes de la interface "KeyExchange"
-/*
-func (x *xServerKeyExchange) Handle() error {
-
-	x.tCtx.Lg.Tracef("Running state: %v", x.Name())
-	x.tCtx.Lg.Debugf("Running state: %v", x.Name())
-	dataSG := x.ctx.GetMsgHello().Extensions[ex.EXT_SUPPORTED_GROUPS]
-	dataSA := x.ctx.GetMsgHello().Extensions[ex.EXT_SIGNATURE_ALGORITHMS]
-	certPrivKey := x.tCtx.CertPKI.GetPrivateKey(x.ctx.GetCertFingerprint())
-	if certPrivKey == nil {
-		return fmt.Errorf("cert private key not found")
-	}
-
-	kxData := kx.KXData{
-		CliRandom:  x.ctx.GetBuffer(CLIENTRANDOM),
-		SrvRandom:  x.ctx.GetBuffer(SERVERRANDOM),
-		SG:         parseSG(dataSG),
-		SA:         parseSA(dataSA),
-		PrivateKey: certPrivKey,
-	}
-
-	// ---------------------- Intercept ----------------------------
-	kx.DHEphemeral(kxData.SG)
-	// ---------------------- Intercept ----------------------------/
-
-	cs := x.tCtx.TLSSuite.GetSuite(x.ctx.GetCipherSuite())
-	if cs == nil {
-		return fmt.Errorf("ciphersuite not found")
-	}
-
-	kxParams, err := cs.ServerKX(&kxData)
-	if err != nil {
-		return err
-	}
-
-	if kxParams == nil {
-		return fmt.Errorf("nil key exchange params")
-	}
-
+	buffer := append(kxParams, signBuff...)
 	hd := tlssl.TLSHeadsHandShakePacket(tlssl.HandshakeTypeServerKeyExchange,
-		len(kxParams.Buffer))
-	x.ctx.SetSkeParams(kxParams)
-	x.ctx.SetBuffer(SERVERKEYEXCHANGE, append(hd, kxParams.Buffer...))
+		len(kxParams)+len(signBuff))
+
+	x.ctx.SetBuffer(SERVERKEYEXCHANGE, append(hd, buffer...))
 	x.ctx.AppendOrder(SERVERKEYEXCHANGE)
 	if x.tCtx.OptClientAuth {
 		x.nextState = CERTIFICATEREQUEST
@@ -146,46 +87,86 @@ func (x *xServerKeyExchange) Handle() error {
 
 	return nil
 }
-*/
 
-func parseSG(data any) []uint16 {
+func (x *xServerKeyExchange) signature(kxParams []byte) ([]byte, error) {
 
-	if data == nil {
-		return []uint16{}
+	signer := x.tCtx.CertPKI.GetSigner(x.ctx.GetCertFingerprint())
+	if signer == nil {
+		return nil, fmt.Errorf("nil certificate signer")
 	}
 
-	esg, ok := data.(*ex.ExtSupportedGroupsData)
-	if !ok || esg.Len == 0 {
-		return []uint16{}
+	sa := x.ctx.GetSignatureAlgorithm()
+	hashFn := kex.HashFN(sa)
+	digest, err := x.hash(kxParams, hashFn)
+	if err != nil {
+		return nil, fmt.Errorf("signature failed '%v'", err)
 	}
 
-	return esg.Groups
+	opts := signOpts(sa, hashFn)
+	if opts == nil {
+		return nil, fmt.Errorf("signature failed nil sign options")
+	}
+
+	signed, err := signer.Sign(rand.Reader, digest, opts)
+	if err != nil {
+		return nil, fmt.Errorf("signature failed: %v", err)
+	}
+
+	return x.wire(signed, sa), nil
 }
 
-func parseSA(data any) []uint16 {
+func (x *xServerKeyExchange) hash(kxp []byte, fn crypto.Hash) ([]byte, error) {
 
-	if data == nil {
-		return []uint16{}
+	if kxp == nil {
+		return nil, fmt.Errorf("nil kx-params")
 	}
 
-	esa, ok := data.(*ex.ExtSignAlgoData)
-	if !ok || esa.Len == 0 {
-		return []uint16{}
+	if fn == 0 || !fn.Available() {
+		return nil, fmt.Errorf("hash-fn unknow/unavailable")
 	}
 
-	return esa.Algos
+	cliRandom := x.ctx.GetBuffer(CLIENTRANDOM)
+	srvRandom := x.ctx.GetBuffer(SERVERRANDOM)
+	if len(cliRandom) != 32 || len(srvRandom) != 32 {
+		return nil, fmt.Errorf("invalid cli/srv random len")
+	}
+
+	hh := fn.New()
+	hh.Write(cliRandom)
+	hh.Write(srvRandom)
+	hh.Write(kxp)
+	return hh.Sum(nil), nil
 }
 
-func printSG(sg []uint16) {
+func (x *xServerKeyExchange) wire(payload []byte, sa uint16) []byte {
 
-	for _, g := range sg {
-		fmt.Println(names.SupportedGroups[g])
-	}
+	var signature []byte
+
+	// 2 bytes for signature-hash algorithm (i.e. 0x0401=RSA_PKCS1_SHA256)
+	// 2 bytes for signature len
+	signature = make([]byte, 2+2+len(payload))
+	binary.BigEndian.PutUint16(signature, sa)
+	binary.BigEndian.PutUint16(signature[2:], uint16(len(payload)))
+	copy(signature[4:], payload)
+	return signature
 }
 
-func printSA(sa []uint16) {
+func signOpts(sa uint16, hfn crypto.Hash) crypto.SignerOpts {
 
-	for _, a := range sa {
-		fmt.Println(names.SignatureAlgorithms[a])
+	switch sa {
+	case names.RSA_PKCS1_SHA256,
+		names.RSA_PKCS1_SHA384,
+		names.RSA_PKCS1_SHA512:
+		return hfn
+
+	case names.RSA_PSS_RSAE_SHA256,
+		names.RSA_PSS_RSAE_SHA384,
+		names.RSA_PSS_RSAE_SHA512:
+		return &rsa.PSSOptions{
+			SaltLength: rsa.PSSSaltLengthEqualsHash,
+			Hash:       hfn,
+		}
 	}
+
+	return nil
 }

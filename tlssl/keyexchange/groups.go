@@ -9,12 +9,48 @@ import (
 	"github.com/julinox/funtls/tlssl/names"
 )
 
-var SupportedDHGroups = map[uint16]bool{
-	names.FFDHE2048: true,
-	names.FFDHE3072: true,
-	names.FFDHE4096: true,
-	names.FFDHE6144: true,
-	names.FFDHE8192: true,
+type FFDHEGroup struct {
+	Enable bool
+	p      []byte
+	g      []byte
+	q      []byte
+}
+
+var SupportedDHGroups = map[uint16]FFDHEGroup{
+	names.FFDHE2048: {
+		Enable: true,
+		p:      FFDHE2048_P,
+		q:      FFDHE2048_Q,
+		g:      FFDHE_G,
+	},
+
+	names.FFDHE3072: {
+		Enable: true,
+		p:      FFDHE3072_P,
+		q:      FFDHE3072_Q,
+		g:      FFDHE_G,
+	},
+
+	names.FFDHE4096: {
+		Enable: true,
+		p:      FFDHE4096_P,
+		q:      FFDHE4096_Q,
+		g:      FFDHE_G,
+	},
+
+	names.FFDHE6144: {
+		Enable: true,
+		p:      FFDHE6144_P,
+		q:      FFDHE6144_Q,
+		g:      FFDHE_G,
+	},
+
+	names.FFDHE8192: {
+		Enable: true,
+		p:      FFDHE8192_P,
+		q:      FFDHE8192_Q,
+		g:      FFDHE_G,
+	},
 }
 
 var FFDHE_G = []byte{0x02}

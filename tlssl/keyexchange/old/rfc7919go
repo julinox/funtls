@@ -42,8 +42,7 @@ package keyexchange
 //   [2B  dh_p length][dh_p bytes]
 //   [2B  dh_g length][dh_g bytes]
 //   [2B  dh_Ys length][dh_Ys bytes]
-//   [1B  hash algorithm]
-//   [1B  signature algorithm]
+//   [2B  hash + signature algorithm]
 //   [2B  signature length]
 //   [signature bytes]
 //

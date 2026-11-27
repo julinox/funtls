@@ -5,38 +5,29 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math/big"
-
-	pki "github.com/julinox/funtls/tlssl/certpki"
-	"github.com/julinox/funtls/tlssl/names"
 )
 
 type xDHE struct {
 	private []byte
 	public  []byte
 	group   uint16
-	sa      []uint16
-	sg      []uint16
-	gInfo   ffdhegroup
+	gInfo   FFDHEGroup
 }
 
-func DHEphemeral(sgs, sas []uint16) (KeyExchange, error) {
+func DHEphemeral(group uint16) (KeyExchange, error) {
 
 	var newKE xDHE
 
-	for _, sg := range sgs {
-		if !ffdhegroups[sg].enable {
-			continue
-		}
-
-		newKE.group = sg
-		break
+	if group == 0 {
+		return nil, fmt.Errorf("invalid group")
 	}
 
-	if newKE.group == 0 {
-		newKE.group = _DEFAULT_DHE_GROUP
+	if _, ok := SupportedDHGroups[group]; !ok {
+		return nil, fmt.Errorf("given group not found on supported groups")
 	}
 
-	newKE.gInfo = ffdhegroups[newKE.group]
+	newKE.group = group
+	newKE.gInfo = SupportedDHGroups[group]
 	pv, err := privateValue(newKE.gInfo.q)
 	if err != nil {
 		return nil, err
@@ -47,8 +38,6 @@ func DHEphemeral(sgs, sas []uint16) (KeyExchange, error) {
 	}
 
 	newKE.private = pv
-	newKE.sa = sas
-	newKE.sg = sgs
 	newKE.public = publicValue(newKE.gInfo.p, newKE.gInfo.g, newKE.private)
 	return &newKE, nil
 }
@@ -86,36 +75,6 @@ func (x *xDHE) Params() []byte {
 
 func (x *xDHE) Public() []byte {
 	return x.public
-}
-
-func (x *xDHE) Sign(fp []byte, cpki pki.CertPKI) ([]byte, error) {
-
-	/*var scheme uint16
-	//var sav2 extensions.SAv2
-
-	if len(fp) == 0 || cpki == nil {
-		return nil, fmt.Errorf("nil fingerpint/certpki")
-	}
-
-	certo := cpki.Get(fp)
-	if len(certo) == 0 {
-		return nil, fmt.Errorf("no certificate match")
-	}
-
-	sav2 = *extensions.NewExtensionSA()
-	if len(x.sa) > 0 {
-		scheme = systema.SASupportFirst(cpki.GetSaSupport(fp), x.sa)
-	} else {
-		scheme = 3
-	}
-
-	//certo[0].PublicKey
-	fmt.Println(names.SignatureAlgorithms[scheme])*/
-	return nil, nil
-}
-
-func (x *xDHE) GroupName() string {
-	return names.SupportedGroups[x.group]
 }
 
 // DH algorithm requires private to be [2,q-1]

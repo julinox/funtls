@@ -66,7 +66,6 @@ func (x *xServerHello) Handle() error {
 	// Session ID. No session resumption
 	serverHelloBuf = append(serverHelloBuf, 0x00)
 
-	//-----------------------------------------------------------------------
 	// Select Cipher Suite
 	certCritera := &suite.CertCriteria{
 		SG:  getSupportedGroups(msgHello),
@@ -102,10 +101,13 @@ func (x *xServerHello) Handle() error {
 	x.ctx.SetSignatureAlgorithm(certParams.SignatureAlgorithm)
 	serverHelloBuf = append(serverHelloBuf, byte(cipherSuite>>8),
 		byte(cipherSuite))
+
 	// "Compression methods"
 	serverHelloBuf = append(serverHelloBuf, 0x00)
+
 	// Extensions
 	serverHelloBuf = append(serverHelloBuf, x.extensions(msgHello)...)
+
 	// Headers
 	header := tlssl.TLSHeadsHandShakePacket(tlssl.HandshakeTypeServerHello,
 		len(serverHelloBuf))

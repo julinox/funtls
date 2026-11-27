@@ -118,7 +118,7 @@ func (x *x0x009E) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
 
 		// Select SG
 		for _, valG := range ct.SG {
-			if kex.SupportedDHGroups[valG] {
+			if kex.SupportedDHGroups[valG].Enable {
 				selecto.Group = valG
 				break
 			}
@@ -155,33 +155,3 @@ func (x *x0x009E) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
 func (x *x0x009E) RelatedCerts() [][]byte {
 	return x.relatedCerts
 }
-
-/*
-func (x *x0x009E) CertMe(match *suite.CertMatch) []byte {
-
-	for _, fp := range x.relatedCerts {
-		chain := x.Pki.Get(fp)
-		if len(chain) == 0 {
-			continue
-		}
-
-		if !matchSniSan(match.SNI, chain[0].DNSNames,
-			chain[0].Subject.CommonName) {
-			continue
-		}
-
-		if !systema.SASupportAny(x.Pki.GetSaSupport(fp), match.SA) {
-			continue
-		}
-
-		// y los grupos no los validas?????
-		if err := validateChainSignatures(chain, match.SA); err != nil {
-			continue
-		}
-
-		return fp
-	}
-
-	return nil
-}
-*/
