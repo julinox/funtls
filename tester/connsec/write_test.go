@@ -12,7 +12,6 @@ import (
 	"github.com/julinox/funtls/tlssl/cipherspec"
 	"github.com/julinox/funtls/tlssl/connsec"
 	"github.com/julinox/funtls/tlssl/suite"
-	"github.com/julinox/funtls/tlssl/suite/ciphersuites"
 	"github.com/sirupsen/logrus"
 )
 
@@ -55,7 +54,7 @@ func createCSpec(st suite.Suite, keys *tlssl.Keys) cipherspec.CipherSpec {
 }
 
 func createCSuite() suite.Suite {
-	return ciphersuites.RsaAes256CbcSha256(nil)
+	return nil
 }
 
 func clientKeys() *tlssl.Keys {

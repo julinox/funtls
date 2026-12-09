@@ -16,6 +16,7 @@ type FFDHEGroup struct {
 	q      []byte
 }
 
+var SG_DEFAULT_DHE_GROUP uint16 = names.FFDHE2048
 var SupportedDHGroups = map[uint16]FFDHEGroup{
 	names.FFDHE2048: {
 		Enable: true,

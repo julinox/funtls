@@ -1,12 +1,10 @@
 package suite
 
 import (
-	"crypto/cipher"
 	"fmt"
 
 	pki "github.com/julinox/funtls/tlssl/certpki"
 	"github.com/julinox/funtls/tlssl/names"
-	"github.com/sirupsen/logrus"
 )
 
 // For AES-GCM suites, the IV concept differs from CBC.
@@ -14,13 +12,11 @@ import (
 // the Implicit Nonce (a.k.a. Salt) and the Explicit Nonce.
 // Nonce = Implicit Nonce | Explicit Nonce. For GCM,
 // the total size is 12 bytes (4 + 8).
-type SuiteContext struct {
-	Key   []byte
-	HKey  []byte
-	IV    []byte
-	Data  []byte
-	Block cipher.Block
-	AeAd  cipher.AEAD
+
+type SeshKeys struct {
+	Key  []byte
+	HKey []byte
+	IV   []byte
 }
 
 type SuiteInfo struct {
@@ -48,16 +44,9 @@ type CertSelection struct {
 	SignatureAlgorithm uint16
 }
 
-type SuiteOpts struct {
-	IsClient bool
-	Pki      pki.CertPKI
-	Lg       *logrus.Logger
-}
-
 type SuiteEnv struct {
 	IsClient bool
 	Pki      pki.CertPKI
-	//Lg       *logrus.Logger
 }
 
 type InitSuite func(*SuiteEnv) (Suite, error)
@@ -69,18 +58,18 @@ type Suite interface {
 	HashMe([]byte) ([]byte, error)
 	MacMe([]byte, []byte) ([]byte, error)
 	CertMe(*CertCriteria) *CertSelection
-	Cipher([]byte, []byte, *SuiteContext) ([]byte, error)
-	CipherNot([]byte, []byte, *SuiteContext) ([]byte, error)
-	RelatedCerts() [][]byte
+	Cipher([]byte, []byte, *SeshKeys) ([]byte, error)
+	CipherNot([]byte, []byte, *SeshKeys) ([]byte, error)
+	//CipherNot([]byte, []byte, *SuiteContext) ([]byte, error)
 }
 
-func (sc *SuiteContext) Print() string {
+func (sc *SeshKeys) Print() string {
 
 	return fmt.Sprintf("IV: %s\nKey: %s\nHKey: %s",
 		sc.IV, sc.Key, sc.HKey)
 }
 
-func (sc *SuiteContext) PrintRaw() string {
+func (sc *SeshKeys) PrintRaw() string {
 
 	return fmt.Sprintf("IV: %x\nKey: %x\nHKey: %x",
 		sc.IV, sc.Key, sc.HKey)

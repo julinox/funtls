@@ -52,7 +52,7 @@ func (x *xCS) encryptRec(dst, src []byte, ct uint8) ([]byte, error) {
 func (x *xCS) encryptMTE(dst, src []byte, ct uint8) ([]byte, error) {
 
 	var err error
-	var sCtx suite.SuiteContext
+	var sk suite.SeshKeys
 
 	myself := systema.MyName()
 	if len(src) == 0 {
@@ -74,7 +74,7 @@ func (x *xCS) encryptMTE(dst, src []byte, ct uint8) ([]byte, error) {
 		return nil, fmt.Errorf("macOS(%v): %v", myself, err)
 	}
 
-	sCtx.Key = x.keys.Key
+	sk.Key = x.keys.Key
 	srcBuff := x.srcPoolBuff.Get()
 	defer x.srcPoolBuff.Put(srcBuff)
 	offset := dst[:tlssl.TLS_HEADER_SIZE]
@@ -82,16 +82,15 @@ func (x *xCS) encryptMTE(dst, src []byte, ct uint8) ([]byte, error) {
 		srcBuff = append(srcBuff, iv...)
 		srcBuff = append(srcBuff, src...)
 		srcBuff = append(srcBuff, mac...)
-		sCtx.IV = x.keys.IV
+		sk.IV = x.keys.IV
 	} else {
 		srcBuff = append(srcBuff, src...)
 		srcBuff = append(srcBuff, mac...)
 		offset = append(offset, iv...)
-		sCtx.IV = iv
+		sk.IV = iv
 	}
 
-	//fmt.Printf("srcBuff len=%v\n", len(srcBuff))
-	ciphered, err := x.cipherSuite.Cipher(offset[len(offset):], srcBuff, &sCtx)
+	ciphered, err := x.cipherSuite.Cipher(offset[len(offset):], srcBuff, &sk)
 	if err != nil {
 		return nil, fmt.Errorf("Ciphering(%v): %v", myself, err)
 	}
@@ -111,7 +110,7 @@ func (x *xCS) encryptETM(dst, src []byte, ct uint8) ([]byte, error) {
 
 	var err error
 	var fragment []byte
-	var sCtx suite.SuiteContext
+	var sk suite.SeshKeys
 
 	myself := systema.MyName()
 	if len(src) == 0 {
@@ -123,17 +122,19 @@ func (x *xCS) encryptETM(dst, src []byte, ct uint8) ([]byte, error) {
 		return nil, fmt.Errorf("generateIVNonce(%v): %v", myself, err)
 	}
 
+	srcBuff := x.srcPoolBuff.Get()
+	defer x.srcPoolBuff.Put(srcBuff)
 	if x.seqNum == 0 {
-		sCtx.IV = x.keys.IV
-		sCtx.Data = append(sCtx.Data, iv...)
+		sk.IV = x.keys.IV
+		srcBuff = append(srcBuff, iv...)
 	} else {
-		sCtx.IV = iv
+		sk.IV = iv
 		fragment = append(fragment, iv...)
 	}
 
-	sCtx.Key = x.keys.Key
-	//sCtx.Data = append(sCtx.Data, src...)
-	ciphered, err := x.cipherSuite.Cipher(nil, nil, &sCtx)
+	sk.Key = x.keys.Key
+	srcBuff = append(srcBuff, src...)
+	ciphered, err := x.cipherSuite.Cipher(dst, srcBuff, &sk)
 	if err != nil {
 		return nil, fmt.Errorf("Ciphering(%v): %v", myself, err)
 	}

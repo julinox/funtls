@@ -4,7 +4,6 @@ import (
 	"crypto/x509"
 	"fmt"
 
-	kex "github.com/julinox/funtls/tlssl/keyexchange"
 	"github.com/julinox/funtls/tlssl/names"
 	"github.com/julinox/funtls/tlssl/suite"
 )
@@ -26,7 +25,7 @@ func DheRsaAes128GcmSha256(env *suite.SuiteEnv) (suite.Suite, error) {
 	newSuite.SuiteEnv = env
 	fingerprints := env.Pki.GetFingerPrints()
 	if len(fingerprints) <= 0 {
-		return nil, fmt.Errorf("")
+		return nil, fmt.Errorf("no cert fingerprints found")
 	}
 
 	newSuite.relatedCerts = make([][]byte, 0)
@@ -71,11 +70,11 @@ func (x *x0x009E) Info() *suite.SuiteInfo {
 	}
 }
 
-func (x *x0x009E) Cipher(dst []byte, src []byte, ctx *suite.SuiteContext) ([]byte, error) {
+func (x *x0x009E) Cipher(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
 	return nil, fmt.Errorf("0x009E Cipher not implemented")
 }
 
-func (x *x0x009E) CipherNot(dst []byte, src []byte, ctx *suite.SuiteContext) ([]byte, error) {
+func (x *x0x009E) CipherNot(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
 	return nil, fmt.Errorf("0x009E CipherNot not implemented")
 }
 
@@ -117,41 +116,26 @@ func (x *x0x009E) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
 		}
 
 		// Select SG
-		for _, valG := range ct.SG {
-			if kex.SupportedDHGroups[valG].Enable {
-				selecto.Group = valG
-				break
-			}
-		}
-
-		if selecto.Group == 0 {
-			for k := range kex.SupportedDHGroups {
-				selecto.Group = k
-				break
-			}
+		auxSG := selectSG(ct.SG, x.Info().KeyExchange)
+		if auxSG == 0 {
+			continue
 		}
 
 		// Select SA
-		for _, saa := range ct.SA {
-			if saSupport[saa] {
-				selecto.SignatureAlgorithm = saa
-				break
-			}
+		auxSA := selectSA(ct.SA, x.Info().Auth, saSupport)
+		if auxSA == 0 {
+			continue
 		}
 
-		if selecto.SignatureAlgorithm == 0 {
-			for k := range saSupport {
-				selecto.SignatureAlgorithm = k
-				break
-			}
-		}
-
+		selecto.Group = auxSG
+		selecto.SignatureAlgorithm = auxSA
 		selecto.Fingerprint = fp
+		break
+	}
+
+	if len(selecto.Fingerprint) == 0 {
+		return nil
 	}
 
 	return &selecto
-}
-
-func (x *x0x009E) RelatedCerts() [][]byte {
-	return x.relatedCerts
 }

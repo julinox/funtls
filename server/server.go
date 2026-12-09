@@ -129,7 +129,9 @@ func initTLSSuites(pk pki.CertPKI, lg *logrus.Logger) (mx.ModTLSSuite, error) {
 	var err error
 	var tSuite mx.ModTLSSuite
 	var supportedSuites = map[uint16]suite.InitSuite{
-		0x009E: cst.DheRsaAes128GcmSha256,
+		//0x009E: cst.DheRsaAes128GcmSha256,
+		0x003D: cst.RsaAes256CbcSha256,
+		//0x0035: cst.RsaAes256CbcSha,
 	}
 
 	tSuite, err = mx.NewModTLSSuite(lg)
@@ -168,7 +170,7 @@ func initExtensions(lg *logrus.Logger) *ex.Extensions {
 	extns.Register(ex.NewExtSignAlgo())
 	extns.Register(ex.NewExtSNI())
 	extns.Register(ex.NewExtRenegotiation())
-	//extns.Register(ex.NewExtEncryptThenMac())
+	extns.Register(ex.NewExtEncryptThenMac())
 	extns.Register(ex.NewExtSupportedGroups())
 	return extns
 }

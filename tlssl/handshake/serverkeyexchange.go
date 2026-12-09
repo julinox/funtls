@@ -77,6 +77,7 @@ func (x *xServerKeyExchange) Handle() error {
 	hd := tlssl.TLSHeadsHandShakePacket(tlssl.HandshakeTypeServerKeyExchange,
 		len(kxParams)+len(signBuff))
 
+	x.ctx.SetKeyExchange(keyEx)
 	x.ctx.SetBuffer(SERVERKEYEXCHANGE, append(hd, buffer...))
 	x.ctx.AppendOrder(SERVERKEYEXCHANGE)
 	if x.tCtx.OptClientAuth {

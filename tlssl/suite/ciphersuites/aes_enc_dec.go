@@ -22,6 +22,7 @@ func aesCBCEncrypt(dst, src, key, iv []byte) ([]byte, error) {
 	padLen := aes.BlockSize - (len(src) % aes.BlockSize)
 	requiredLen := len(src) + padLen
 	if cap(dst) < requiredLen {
+		fmt.Printf("cap: %v | required: %v\n", cap(dst), requiredLen)
 		return nil, fmt.Errorf("dstLen does not meet requiredLen: %v vs %v",
 			cap(dst), requiredLen)
 	}
@@ -47,6 +48,7 @@ func aesCBCEncrypt(dst, src, key, iv []byte) ([]byte, error) {
 func aesCBCDecrypt(dst, src, key, iv []byte) ([]byte, error) {
 
 	if cap(dst) < len(src) {
+		fmt.Printf("cap: %v | src: %v\n", cap(dst), len(src))
 		return nil, fmt.Errorf("dstLen does not meet requiredLen: %v vs %v",
 			cap(dst), len(src))
 	}

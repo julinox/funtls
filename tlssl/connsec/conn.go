@@ -14,6 +14,8 @@ import (
 	"github.com/sirupsen/logrus"
 )
 
+const _CloseNotifySize_ = 128
+const _TmpBufferSize_ = 4096
 const _MaxTLSRecordSize_ = 16384
 
 var _CloseNotify_ = []byte{0x01, 0x00}
@@ -66,7 +68,7 @@ func NewTLSConn(tc *TLSConn) (net.Conn, error) {
 }
 
 // Any alert received will be ignored, but the connection will be closed
-func (x *xTLSConn) ReadDDDD(p []byte) (int, error) {
+func (x *xTLSConn) Read(p []byte) (int, error) {
 
 	if len(p) == 0 {
 		return 0, nil
@@ -85,11 +87,8 @@ func (x *xTLSConn) ReadDDDD(p []byte) (int, error) {
 			return 0, io.EOF
 		}
 
-		//tmp := make([]byte, 4096)
-		tmp := make([]byte, 1)
-		//fmt.Printf("tmp Len=%v | Cap=%v\n", len(tmp), cap(tmp))
+		tmp := make([]byte, _TmpBufferSize_)
 		n, err := x.rawConn.Read(tmp)
-		fmt.Printf("%v || tmp Len=%v | Cap=%v | n: %v\n", x.cntt, len(tmp), cap(tmp), n)
 		x.cntt++
 		if err != nil {
 			if err == io.EOF {
@@ -209,10 +208,12 @@ func (x *xTLSConn) Write(p []byte) (int, error) {
 
 func (x *xTLSConn) Close() error {
 
+	var tmpReadSz = 512
+
 	defer x.rawConn.Close()
 	x.eofWrite = true
-	record, err := x.specWrite.EncryptRec(make([]byte, 0, 128), _CloseNotify_,
-		uint8(tlssl.ContentTypeAlert))
+	record, err := x.specWrite.EncryptRec(make([]byte, 0, _CloseNotifySize_),
+		_CloseNotify_, uint8(tlssl.ContentTypeAlert))
 	if err != nil {
 		x.lg.Warnf("error encrypting close notify record: %v", err)
 		return err
@@ -226,7 +227,7 @@ func (x *xTLSConn) Close() error {
 	if !x.peerClose {
 		_, err = x.rawConn.Write(record)
 		x.rawConn.SetReadDeadline(time.Now().Add(2 * time.Second))
-		buf := make([]byte, 512)
+		buf := make([]byte, tmpReadSz)
 		n, _ := x.rawConn.Read(buf)
 		if n >= tlssl.TLS_HEADER_SIZE && buf[0] == 0x15 {
 			x.eofRead = true

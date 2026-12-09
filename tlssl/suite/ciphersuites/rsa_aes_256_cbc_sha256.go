@@ -4,6 +4,7 @@ import (
 	"crypto/aes"
 	"crypto/hmac"
 	"crypto/sha256"
+	"crypto/x509"
 	"fmt"
 
 	"github.com/julinox/funtls/tlssl/names"
@@ -11,27 +12,41 @@ import (
 )
 
 type x0x003D struct {
-	info *suiteBaseInfo
+	*suite.SuiteEnv
+	relatedCerts [][]byte
 }
 
-func RsaAes256CbcSha256(opts *suite.SuiteOpts) suite.Suite {
+func RsaAes256CbcSha256(env *suite.SuiteEnv) (suite.Suite, error) {
 
+	var cNames []string
 	var newSuite x0x003D
 
-	if opts == nil || opts.Pki == nil || opts.Lg == nil {
-		return nil
+	if env == nil || env.Pki == nil {
+		return nil, fmt.Errorf("nil env/pki")
 	}
 
-	newSuite.info = certPreselect(opts, rsaCertCheck)
-	if len(newSuite.info.relatedcerts) == 0 {
-		opts.Lg.Warnf("Suite registered (no certs): %v", newSuite.Name())
-	} else {
-		opts.Lg.Infof("Suite registered: %v [%v]", newSuite.Name(),
-			printCertNameType(newSuite.info.relatedcerts))
+	newSuite.SuiteEnv = env
+	fingerprints := env.Pki.GetFingerPrints()
+	if len(fingerprints) <= 0 {
+		return nil, fmt.Errorf("no cert fingerprints found")
 	}
 
-	newSuite.info.certPki = opts.Pki
-	return &newSuite
+	newSuite.relatedCerts = make([][]byte, 0)
+	for _, fp := range fingerprints {
+		chain := env.Pki.Get(fp)
+		if len(chain) == 0 || !rsaCertCheck(chain[0]) {
+			continue
+		}
+
+		newSuite.relatedCerts = append(newSuite.relatedCerts, fp)
+		cNames = append(cNames, chain[0].Subject.CommonName)
+	}
+
+	if len(newSuite.relatedCerts) == 0 {
+		return nil, fmt.Errorf("no cert match")
+	}
+
+	return &newSuite, nil
 }
 
 func (x *x0x003D) ID() uint16 {
@@ -59,25 +74,25 @@ func (x *x0x003D) Info() *suite.SuiteInfo {
 }
 
 // Cipher and MAC
-func (x *x0x003D) Cipher(dst []byte, src []byte, ctx *suite.SuiteContext) ([]byte, error) {
+func (x *x0x003D) Cipher(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
 
 	var err error
 
-	err = x.basicCheck(ctx)
+	err = x.basicCheck(sk)
 	if err != nil {
 		return nil, err
 	}
 
-	return aesCBCEncrypt(nil, ctx.Data, ctx.Key, ctx.IV)
+	return aesCBCEncrypt(dst, src, sk.Key, sk.IV)
 }
 
-func (x *x0x003D) CipherNot(dst []byte, src []byte, ctx *suite.SuiteContext) ([]byte, error) {
+func (x *x0x003D) CipherNot(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
 
-	if err := x.basicCheck(ctx); err != nil {
+	if err := x.basicCheck(sk); err != nil {
 		return nil, err
 	}
 
-	return aesCBCDecrypt(dst, src, ctx.Key, ctx.IV)
+	return aesCBCDecrypt(dst, src, sk.Key, sk.IV)
 }
 
 func (x *x0x003D) MacMe(data, hashKey []byte) ([]byte, error) {
@@ -103,24 +118,51 @@ func (x *x0x003D) HashMe(data []byte) ([]byte, error) {
 }
 
 func (x *x0x003D) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
-	return nil
+
+	var selecto suite.CertSelection
+
+	if ct == nil {
+		return nil
+	}
+
+	for _, fp := range x.relatedCerts {
+		chain := x.Pki.Get(fp)
+		if len(chain) <= 0 {
+			continue
+		}
+
+		if !checkEKU(chain[0].ExtKeyUsage, x509.ExtKeyUsageAny) &&
+			!checkEKU(chain[0].ExtKeyUsage, x509.ExtKeyUsageServerAuth) {
+			continue
+		}
+
+		if !matchSniSan(ct.Sni, chain[0].DNSNames,
+			chain[0].Subject.CommonName) {
+			continue
+		}
+
+		if err := validateChainSignatures(chain, ct.SA); err != nil {
+			continue
+		}
+
+		selecto.Fingerprint = fp
+		break
+	}
+
+	return &selecto
 }
 
-func (x *x0x003D) RelatedCerts() [][]byte {
-	return nil
-}
+func (x *x0x003D) basicCheck(sk *suite.SeshKeys) error {
 
-func (x *x0x003D) basicCheck(ctx *suite.SuiteContext) error {
-
-	if ctx == nil {
+	if sk == nil {
 		return fmt.Errorf("nil SuiteContext(%v)", x.Name())
 	}
 
-	if len(ctx.Key) != x.Info().KeySize {
+	if len(sk.Key) != x.Info().KeySize {
 		return fmt.Errorf("invalid key size(%v)", x.Name())
 	}
 
-	if len(ctx.IV) != x.Info().IVSize {
+	if len(sk.IV) != x.Info().IVSize {
 		return fmt.Errorf("invalid IV size(%v)", x.Name())
 	}
 

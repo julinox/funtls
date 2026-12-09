@@ -7,6 +7,7 @@ import (
 	"github.com/julinox/funtls/systema"
 	"github.com/julinox/funtls/tlssl"
 	"github.com/julinox/funtls/tlssl/cipherspec"
+	"github.com/julinox/funtls/tlssl/keyexchange"
 
 	"github.com/sirupsen/logrus"
 )
@@ -58,6 +59,7 @@ type xHandhsakeContextData struct {
 	keys               *tlssl.SessionKeys
 	specClient         cipherspec.CipherSpec
 	specServer         cipherspec.CipherSpec
+	keyExchange        keyexchange.KeyExchange
 }
 
 type xHandhsakeContext struct {
@@ -85,6 +87,8 @@ type HandShakeContext interface {
 	GetKeys() *tlssl.SessionKeys
 	SetCipherSpec(int, cipherspec.CipherSpec)
 	GetCipherSpec(int) cipherspec.CipherSpec
+	SetKeyExchange(keyexchange.KeyExchange)
+	GetKeyExchange() keyexchange.KeyExchange
 	SetTransitionStage(int)
 	GetTransitionStage() int
 	SetExtension(uint16)
@@ -314,6 +318,14 @@ func (x *xHandhsakeContext) GetCipherSpec(who int) cipherspec.CipherSpec {
 	}
 
 	return nil
+}
+
+func (x *xHandhsakeContext) SetKeyExchange(kx keyexchange.KeyExchange) {
+	x.data.keyExchange = kx
+}
+
+func (x *xHandhsakeContext) GetKeyExchange() keyexchange.KeyExchange {
+	return x.data.keyExchange
 }
 
 func (x *xHandhsakeContext) GetTransitionStage() int {

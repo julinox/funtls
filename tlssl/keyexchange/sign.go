@@ -7,6 +7,8 @@ import (
 	"github.com/julinox/funtls/tlssl/names"
 )
 
+var SA_DEFAULT_RSA_ALGO = names.RSA_PKCS1_SHA256
+
 var SignAlgoRSASupport = map[uint16]bool{
 	names.RSA_PKCS1_SHA256:    true,
 	names.RSA_PKCS1_SHA384:    true,

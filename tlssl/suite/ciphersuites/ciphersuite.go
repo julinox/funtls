@@ -8,12 +8,9 @@ import (
 	"strings"
 
 	cpki "github.com/julinox/funtls/tlssl/certpki"
+	kex "github.com/julinox/funtls/tlssl/keyexchange"
 	"github.com/julinox/funtls/tlssl/names"
-	"github.com/julinox/funtls/tlssl/suite"
 )
-
-type certScreener func(*x509.Certificate) bool
-type suiteRequisites func(*x509.Certificate) bool
 
 // CipherSuite related certs
 type csrCert struct {
@@ -28,12 +25,6 @@ type suiteBaseInfo struct {
 	certPki      cpki.CertPKI
 }
 
-/*
-	type suiteInternal struct {
-		*suite.SuiteEnv
-		relatedCerts [][]byte
-	}
-*/
 var sigAlgToSchemes = map[x509.SignatureAlgorithm][]uint16{
 	x509.SHA256WithRSA:    {names.RSA_PKCS1_SHA256, names.RSA_PSS_RSAE_SHA256},
 	x509.SHA384WithRSA:    {names.RSA_PKCS1_SHA384, names.RSA_PSS_RSAE_SHA384},
@@ -45,47 +36,6 @@ var sigAlgToSchemes = map[x509.SignatureAlgorithm][]uint16{
 	x509.SHA384WithRSAPSS: {names.RSA_PSS_PSS_SHA384},
 	x509.SHA512WithRSAPSS: {names.RSA_PSS_PSS_SHA512},
 	x509.PureEd25519:      {names.ED25519},
-}
-
-// Loads the certificates compatible with the calling suite from the PKI
-// 'hook' function is a function that meets suite's ad requirements
-func certPreselect(opts *suite.SuiteOpts, sr suiteRequisites) *suiteBaseInfo {
-
-	var sbi suiteBaseInfo
-
-	sbi.relatedcerts = make([]*csrCert, 0)
-	if opts.IsClient {
-		sbi.isClient = true
-		return &sbi
-	}
-
-	fingerPrints := opts.Pki.GetFingerPrints()
-	if len(fingerPrints) == 0 {
-		return &sbi
-	}
-
-	for _, fp := range fingerPrints {
-		chain := opts.Pki.Get(fp)
-		if len(chain) == 0 {
-			continue
-		}
-
-		if !checkEKU(chain[0].ExtKeyUsage, x509.ExtKeyUsageAny) &&
-			!checkEKU(chain[0].ExtKeyUsage, x509.ExtKeyUsageServerAuth) {
-			continue
-		}
-
-		if sr != nil && sr(chain[0]) {
-			sbi.relatedcerts = append(sbi.relatedcerts, &csrCert{
-				group:       ecGroupName(chain[0]),
-				fingerPrint: fp,
-				name: fmt.Sprintf("%v (%v)", chain[0].Subject.CommonName,
-					chain[0].PublicKeyAlgorithm),
-			})
-		}
-	}
-
-	return &sbi
 }
 
 // Validates if all certs in chain were signed with one
@@ -181,21 +131,6 @@ func sgMatchEcdsa(cert *x509.Certificate, sg []uint16) bool {
 	return false
 }
 
-func sgCheck(groupName uint16, sg []uint16) bool {
-
-	if len(sg) == 0 {
-		return true
-	}
-
-	for _, n := range sg {
-		if groupName == n {
-			return true
-		}
-	}
-
-	return false
-}
-
 func checkEKU(eku []x509.ExtKeyUsage, ku x509.ExtKeyUsage) bool {
 
 	if len(eku) == 0 {
@@ -269,7 +204,7 @@ func sniSanVs(sni, san string) bool {
 	return true
 }
 
-// Check cert requirements for TLS_RSA_* suites
+// Check cert requirements for TLS_RSA_* suites (RSA key exchange)
 func rsaCertCheck(cert *x509.Certificate) bool {
 
 	if cert.PublicKeyAlgorithm != x509.RSA {
@@ -283,7 +218,7 @@ func rsaCertCheck(cert *x509.Certificate) bool {
 	return true
 }
 
-// Check cert requirements for TLS_*_RSA_* suites
+// Check cert requirements for TLS_*_RSA_* suites (RSA signature)
 func rsaCertSignCheck(cert *x509.Certificate) bool {
 
 	if cert.PublicKeyAlgorithm != x509.RSA {
@@ -314,6 +249,55 @@ func ecdsaCertCheck(cert *x509.Certificate) bool {
 	}
 
 	return true
+}
+
+// Match a group from the given list for a given ciphersuite
+// return 0 means no match
+func selectSG(sg []uint16, kexType int) uint16 {
+
+	if len(sg) == 0 {
+		switch kexType {
+		case names.KX_DHE:
+			return kex.SG_DEFAULT_DHE_GROUP
+
+		default:
+			return 0
+		}
+	}
+
+	for _, valG := range sg {
+		switch kexType {
+		case names.KX_DHE:
+			if kex.SupportedDHGroups[valG].Enable {
+				return valG
+			}
+
+		default:
+			return 0
+		}
+	}
+
+	return 0
+}
+
+// Match a signature algorithm from the given list for a given ciphersuite
+// return 0 means no match
+func selectSA(sa []uint16, suiteAuth int, saSupport map[uint16]bool) uint16 {
+
+	if len(sa) == 0 {
+		switch suiteAuth {
+		case names.SIG_RSA:
+			return uint16(kex.SA_DEFAULT_RSA_ALGO)
+		}
+	}
+
+	for _, sas := range sa {
+		if saSupport[sas] {
+			return sas
+		}
+	}
+
+	return 0
 }
 
 func printCertNameType(relatedcerts []*csrCert) string {

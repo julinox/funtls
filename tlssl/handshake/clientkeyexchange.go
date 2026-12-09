@@ -71,7 +71,7 @@ func (x *xClientKeyExchange) Handle() error {
 
 	pms, err := x.preMasterSecret(kBuff[aux:])
 	if err != nil {
-		return err
+		return fmt.Errorf("%v: %v", x.Name(), err)
 	}
 
 	x.ctx.SetBuffer(PREMASTERSECRET, pms)
@@ -133,6 +133,32 @@ func (x *xClientKeyExchange) pmsRSA(buff []byte) ([]byte, error) {
 }
 
 func (x *xClientKeyExchange) pmsDHE(buff []byte) ([]byte, error) {
+
+	if x.tCtx.OptClientAuth {
+		return nil, fmt.Errorf("client certificate not implemented...yet?")
+	}
+
+	if len(buff) < 3 {
+		return nil, fmt.Errorf("DHE client-params invalid sz")
+	}
+
+	pubSz := uint16(buff[0])<<8 | uint16(buff[1])
+	if len(buff[2:]) != int(pubSz) {
+		return nil, fmt.Errorf("DHE client-params mismatch sz")
+	}
+
+	keyEx := x.ctx.GetKeyExchange()
+	if keyEx == nil {
+		return nil, fmt.Errorf("DHE could not fetch key-exchange interface")
+	}
+
+	pms, err := keyEx.SharedSecret(buff[2:])
+	if err != nil {
+		return nil, fmt.Errorf("DHE shared secret err '%v'", err)
+	}
+
+	//fmt.Printf("PMS? %x\n", pms)
+	return pms, nil
 	return nil, fmt.Errorf("key exchange DHE not implemented yet")
 }
 
