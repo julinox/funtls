@@ -14,7 +14,7 @@ func (x *xCS) encryptRec(dst, src []byte, ct uint8) ([]byte, error) {
 	var err error
 	var record []byte
 
-	if x.cipherSuite.Info().CipherType == names.CIPHER_CBC {
+	if x.cipherSuite.Info().CipherMode == names.CIPHER_CBC {
 		switch x.macMode {
 		case tlssl.MODE_MTE:
 			record, err = x.encryptMTE(dst, src, ct)
@@ -26,12 +26,12 @@ func (x *xCS) encryptRec(dst, src []byte, ct uint8) ([]byte, error) {
 			return nil, fmt.Errorf("unsupported macMode: %v", x.macMode)
 		}
 
-	} else if x.cipherSuite.Info().CipherType == names.CIPHER_AEAD {
+	} else if x.cipherSuite.Info().CipherMode == names.CIPHER_AEAD {
 		record, err = x.encryptAEAD()
 
 	} else {
 		return nil, fmt.Errorf("unsupported CipherType: %v",
-			x.cipherSuite.Info().CipherType)
+			x.cipherSuite.Info().CipherMode)
 	}
 
 	return record, err

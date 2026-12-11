@@ -58,7 +58,7 @@ func (x *x0x009E) Info() *suite.SuiteInfo {
 
 	return &suite.SuiteInfo{
 		Mac:         names.MAC_HMAC,
-		CipherType:  names.CIPHER_AEAD,
+		CipherMode:  names.CIPHER_AEAD,
 		Hash:        names.HASH_SHA256,
 		HashSize:    32,
 		Cipher:      names.CIPHER_AES,
@@ -71,11 +71,22 @@ func (x *x0x009E) Info() *suite.SuiteInfo {
 }
 
 func (x *x0x009E) Cipher(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
-	return nil, fmt.Errorf("0x009E Cipher not implemented")
+
+	if err := x.basicCheck(sk); err != nil {
+		return nil, err
+	}
+
+	// Seal does not return error but panics, so God help us
+	return sk.AEAD.Seal(dst, sk.IV, src, sk.HKey), nil
 }
 
 func (x *x0x009E) CipherNot(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
-	return nil, fmt.Errorf("0x009E CipherNot not implemented")
+
+	if err := x.basicCheck(sk); err != nil {
+		return nil, err
+	}
+
+	return sk.AEAD.Open(dst, sk.IV, src, sk.HKey)
 }
 
 func (x *x0x009E) MacMe(data, hashKey []byte) ([]byte, error) {
@@ -138,4 +149,26 @@ func (x *x0x009E) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
 	}
 
 	return &selecto
+}
+
+func (x *x0x009E) basicCheck(sk *suite.SeshKeys) error {
+
+	if sk == nil {
+		return fmt.Errorf("nil SeshKeys(%v)", x.Name())
+	}
+
+	if sk.AEAD == nil {
+		return fmt.Errorf("nil AEAD-session(%v)", x.Name())
+	}
+
+	if len(sk.IV) != sk.AEAD.NonceSize() {
+		return fmt.Errorf("Nonce size differs from required: have '%v' (%v)",
+			_AES_GCM_NONCE_SZ_, x.Name())
+	}
+
+	if len(sk.HKey) != _AES_GCM_AAD_SZ_ {
+		return fmt.Errorf("AAD size differs from required: have '%v' (%v)",
+			_AES_GCM_AAD_SZ_, x.Name())
+	}
+	return nil
 }

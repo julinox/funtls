@@ -62,7 +62,7 @@ func (x *x0x0035) Info() *suite.SuiteInfo {
 
 	return &suite.SuiteInfo{
 		Mac:         names.MAC_HMAC,
-		CipherType:  names.CIPHER_CBC,
+		CipherMode:  names.CIPHER_CBC,
 		Hash:        names.HASH_SHA1,
 		HashSize:    sha1.Size,
 		Cipher:      names.CIPHER_AES,
@@ -155,7 +155,7 @@ func (x *x0x0035) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
 func (x *x0x0035) basicCheck(sk *suite.SeshKeys) error {
 
 	if sk == nil {
-		return fmt.Errorf("nil SuiteContext(%v)", x.Name())
+		return fmt.Errorf("nil SeshKeys(%v)", x.Name())
 	}
 
 	if len(sk.Key) != x.Info().KeySize {

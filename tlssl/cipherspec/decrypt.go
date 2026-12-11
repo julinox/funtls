@@ -24,7 +24,7 @@ func (x *xCS) decryptRec(dst []byte, src []byte) ([]byte, error) {
 		return nil, fmt.Errorf("TLSRecordMe error: %v", err)
 	}
 
-	if x.cipherSuite.Info().CipherType == names.CIPHER_CBC {
+	if x.cipherSuite.Info().CipherMode == names.CIPHER_CBC {
 		switch x.macMode {
 		case tlssl.MODE_MTE:
 			opaque, err = x.decryptMTE(dst, tRec)
@@ -36,12 +36,12 @@ func (x *xCS) decryptRec(dst []byte, src []byte) ([]byte, error) {
 			return nil, fmt.Errorf("unsupported macMode: %v", x.macMode)
 		}
 
-	} else if x.cipherSuite.Info().CipherType == names.CIPHER_AEAD {
+	} else if x.cipherSuite.Info().CipherMode == names.CIPHER_AEAD {
 		opaque, err = x.decryptAEAD(tRec)
 
 	} else {
 		return nil, fmt.Errorf("unsupported CipherType: %v",
-			x.cipherSuite.Info().CipherType)
+			x.cipherSuite.Info().CipherMode)
 	}
 
 	return opaque, err

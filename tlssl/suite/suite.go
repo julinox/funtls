@@ -1,6 +1,7 @@
 package suite
 
 import (
+	"crypto/cipher"
 	"fmt"
 
 	pki "github.com/julinox/funtls/tlssl/certpki"
@@ -15,13 +16,14 @@ import (
 
 type SeshKeys struct {
 	Key  []byte
-	HKey []byte
-	IV   []byte
+	HKey []byte // for GCM ciphers this is AAD
+	IV   []byte // for GCM ciphers this is Nonce
+	AEAD cipher.AEAD
 }
 
 type SuiteInfo struct {
 	Mac         int // MAC algorithm
-	CipherType  int
+	CipherMode  int
 	Hash        int
 	HashSize    int
 	Cipher      int
@@ -60,7 +62,6 @@ type Suite interface {
 	CertMe(*CertCriteria) *CertSelection
 	Cipher([]byte, []byte, *SeshKeys) ([]byte, error)
 	CipherNot([]byte, []byte, *SeshKeys) ([]byte, error)
-	//CipherNot([]byte, []byte, *SuiteContext) ([]byte, error)
 }
 
 func (sc *SeshKeys) Print() string {
@@ -79,7 +80,7 @@ func (info *SuiteInfo) Print() string {
 
 	var str string
 
-	str += fmt.Sprintf("CipherType: %s\n", modeToString(info.CipherType))
+	str += fmt.Sprintf("CipherType: %s\n", modeToString(info.CipherMode))
 	str += fmt.Sprintf("HashName: %s\n", hashToString(info.Hash))
 	str += fmt.Sprintf("CipherName: %s\n", cipherToString(info.Cipher))
 	str += fmt.Sprintf("KeySize: %d\n", info.KeySize)

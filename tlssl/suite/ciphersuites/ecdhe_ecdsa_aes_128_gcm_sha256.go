@@ -45,7 +45,7 @@ func (x *x0xC02B) Info() *suite.SuiteInfo {
 
 	return &suite.SuiteInfo{
 		Mac:         names.MAC_HMAC,
-		CipherType:  names.CIPHER_AEAD,
+		CipherMode:  names.CIPHER_AEAD,
 		Hash:        names.HASH_SHA256,
 		HashSize:    32,
 		Cipher:      names.CIPHER_AES,
@@ -59,7 +59,7 @@ func (x *x0xC02B) Info() *suite.SuiteInfo {
 
 func (x *x0xC02B) Cipher(dst []byte, src []byte, sk *suite.SeshKeys) ([]byte, error) {
 
-	var err error
+	/*var err error
 
 	err = x.basicCheck(sk)
 	if err != nil {
@@ -86,13 +86,13 @@ func (x *x0xC02B) Cipher(dst []byte, src []byte, sk *suite.SeshKeys) ([]byte, er
 		fmt.Println("EPAPPP: ", err1)
 	}
 
-	fmt.Printf("PMSOUT: %s\n", pmsDec.out)
+	fmt.Printf("PMSOUT: %s\n", pmsDec.out)*/
 	return nil, nil
 }
 
 func (x *x0xC02B) CipherNot(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
 
-	var err error
+	/*var err error
 
 	err = x.basicCheck(sk)
 	if err != nil {
@@ -105,7 +105,8 @@ func (x *x0xC02B) CipherNot(dst, src []byte, sk *suite.SeshKeys) ([]byte, error)
 	}
 
 	err = aesGCMDecrypt(pms)
-	return pms.out, err
+	return pms.out, err*/
+	return nil, nil
 }
 
 func (x *x0xC02B) MacMe(data, hashKey []byte) ([]byte, error) {
@@ -130,7 +131,7 @@ func (x *x0xC02B) basicCheck(sk *suite.SeshKeys) error {
 		return fmt.Errorf("invalid key size(%v)", x.Name())
 	}
 
-	if len(sk.IV) != x.Info().IVSize+_AES_GCM_EXPLICIT_NONCE_SZ {
+	if len(sk.IV) != x.Info().IVSize+_AES_GCM_EXPLICIT_NONCE_SZ_ {
 		return fmt.Errorf("invalid Nonce size(%v)", x.Name())
 	}
 

@@ -6,15 +6,15 @@ import (
 	"fmt"
 )
 
-var _AES_GCM_TAG_SZ = 16
-var _AES_GCM_EXPLICIT_NONCE_SZ = 8
+var _AES_GCM_TAG_SZ_ = 16
+var _AES_GCM_NONCE_SZ_ = 12
+var _AES_GCM_EXPLICIT_NONCE_SZ_ = 8
+var _AES_GCM_AAD_SZ_ = 12 + 1 // For TLS 1.2 AAD is 12+1
 
-type aesParams struct {
-	data      []byte
-	key       []byte
-	aad       []byte
-	out       []byte
-	ivOrNonce []byte
+type gcmParams struct {
+	key   []byte
+	aad   []byte
+	nonce []byte
 }
 
 func aesCBCEncrypt(dst, src, key, iv []byte) ([]byte, error) {
@@ -73,25 +73,14 @@ func aesCBCDecrypt(dst, src, key, iv []byte) ([]byte, error) {
 	return dst[:len(dst)-(paddingLen)-1], nil
 }
 
-/*
-func aesCBCDecrypt(data, key, iv []byte) ([]byte, error) {
-
-	block, err := aes.NewCipher(key)
-	if err != nil {
-		return nil, err
-	}
-
-	clearText := make([]byte, len(data))
-	syphonFilter := cipher.NewCBCDecrypter(block, iv)
-	syphonFilter.CryptBlocks(clearText, data)
-	return unpaddPKCS7(clearText)
-}
-*/
-
-func aesGCM(pms *aesParams) (cipher.AEAD, error) {
+func aesGCM(pms *gcmParams) (cipher.AEAD, error) {
 
 	if pms == nil {
 		return nil, fmt.Errorf("nil aes parameters")
+	}
+
+	if len(pms.nonce) != _AES_GCM_NONCE_SZ_ {
+		return nil, fmt.Errorf("gcm-nonce size does not match")
 	}
 
 	block, err := aes.NewCipher(pms.key)
@@ -107,36 +96,43 @@ func aesGCM(pms *aesParams) (cipher.AEAD, error) {
 	return aesgcm, nil
 }
 
-func aesGCMEncrypt(pms *aesParams) error {
+/*
+func aesGCMEncrypt(dst, src []byte, pms *gcmParams) ([]byte, error) {
 
 	aesgcm, err := aesGCM(pms)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	outSZ := len(pms.data) + _AES_GCM_TAG_SZ
+	if cap(dst) < len(src)+_AES_GCM_TAG_SZ_ {
+		return nil, fmt.Errorf("dst")
+	}
+
+	outSZ := len(pms.data) + _AES_GCM_TAG_SZ_
 	if cap(pms.out) < outSZ {
 		pms.out = make([]byte, 0, outSZ)
 	}
 
-	// Use [:0] to reset the cursor to the beginning without losing capacity (cap).
-	// Reminder: Seal performs an append internally, so it will write from index 0
+	// Use [:0] to reset the cursor to the beginning without losing
+	// capacity (cap).
+	// Reminder: Seal performs an append internally, so it will write
+	// from index 0
 	pms.out = aesgcm.Seal(pms.out[:0], pms.ivOrNonce, pms.data, pms.aad)
 	return nil
 }
 
-func aesGCMDecrypt(pms *aesParams) error {
+func aesGCMDecrypto(pms *aesParams) error {
 
 	aesgcm, err := aesGCM(pms)
 	if err != nil {
 		return err
 	}
 
-	if len(pms.data) < _AES_GCM_TAG_SZ {
+	if len(pms.data) < _AES_GCM_TAG_SZ_ {
 		return fmt.Errorf("ciphertext too short")
 	}
 
-	outSZ := len(pms.data) - _AES_GCM_TAG_SZ
+	outSZ := len(pms.data) - _AES_GCM_TAG_SZ_
 	if cap(pms.out) < outSZ {
 		pms.out = make([]byte, 0, outSZ)
 	}
@@ -146,36 +142,4 @@ func aesGCMDecrypt(pms *aesParams) error {
 	pms.out, err = aesgcm.Open(pms.out[:0], pms.ivOrNonce, pms.data, pms.aad)
 	return err
 }
-
-/*
-	func paddPKCS7(data []byte, blockSize int) []byte {
-		padLen := blockSize - (len(data) % blockSize)
-		return append(data, bytes.Repeat([]byte{byte(padLen - 1)}, padLen)...)
-	}
-
-func paddPKCS72(data []byte, blockSize int) []byte {
-
-		padLen := blockSize - (len(data) % blockSize)
-		if padLen == 0 {
-			padLen = blockSize
-		}
-
-		padLen -= 1
-		padding := bytes.Repeat([]byte{byte(padLen)}, padLen)
-		padding = append(padding, byte(padLen))
-		return append(data, padding...)
-	}
 */
-func unpaddPKCS7(data []byte) ([]byte, error) {
-
-	if len(data) == 0 {
-		return nil, fmt.Errorf("data is empty")
-	}
-
-	paddingLen := int(data[len(data)-1])
-	if paddingLen > len(data) {
-		return nil, fmt.Errorf("invalid padding length")
-	}
-
-	return data[:len(data)-(paddingLen)-1], nil
-}

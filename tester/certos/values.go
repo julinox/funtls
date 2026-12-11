@@ -19,7 +19,7 @@ var saAlgos1 = []uint16{
 
 var csEcdheEcdsa = &suite.SuiteInfo{
 	Mac:         names.MAC_HMAC,
-	CipherType:  names.CIPHER_CBC,
+	CipherMode:  names.CIPHER_CBC,
 	Hash:        names.HASH_SHA256,
 	HashSize:    sha256.Size,
 	Cipher:      names.CIPHER_AES,
@@ -32,7 +32,7 @@ var csEcdheEcdsa = &suite.SuiteInfo{
 
 var csDheEcdsa = &suite.SuiteInfo{
 	Mac:         names.MAC_HMAC,
-	CipherType:  names.CIPHER_CBC,
+	CipherMode:  names.CIPHER_CBC,
 	Hash:        names.HASH_SHA256,
 	HashSize:    sha256.Size,
 	Cipher:      names.CIPHER_AES,
