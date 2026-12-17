@@ -9,7 +9,6 @@ import (
 
 	"github.com/julinox/funtls/systema"
 	"github.com/julinox/funtls/tlssl"
-	"github.com/julinox/funtls/tlssl/names"
 	"github.com/julinox/funtls/tlssl/suite"
 )
 
@@ -17,7 +16,7 @@ import (
 // The name 'opaque' comes from RFC 5246, section 6.2.1 (struct TLSPlaintext{)
 func (x *xCS) decryptRec(dst []byte, src []byte) ([]byte, error) {
 
-	var err error
+	/*var err error
 	var opaque []byte
 	var tRec *tlssl.TLSRecord
 
@@ -46,7 +45,9 @@ func (x *xCS) decryptRec(dst []byte, src []byte) ([]byte, error) {
 			x.cipherSuite.Info().CipherMode)
 	}
 
-	return opaque, err
+	return opaque, err*/
+
+	return nil, fmt.Errorf("SPEC-OLD-err2")
 }
 
 // Decrypts a TLS record using the MTE (MAC-then-Encrypt) mode.

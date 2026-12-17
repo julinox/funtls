@@ -21,9 +21,25 @@ type SeshKeys struct {
 	AEAD cipher.AEAD
 }
 
+type AncillaryAEAD struct {
+	NSeed  []byte
+	Cipher cipher.AEAD
+}
+
+type Spec struct {
+	Key        []byte
+	HKey       []byte
+	IV         []byte
+	SeqNum     uint64
+	ProtecMode int
+	AAEAD      *AncillaryAEAD
+}
+
 type SuiteInfo struct {
 	Mac         int // MAC algorithm
 	CipherMode  int
+	Mode        int
+	AEAD        bool
 	Hash        int
 	HashSize    int
 	Cipher      int
@@ -62,6 +78,9 @@ type Suite interface {
 	CertMe(*CertCriteria) *CertSelection
 	Cipher([]byte, []byte, *SeshKeys) ([]byte, error)
 	CipherNot([]byte, []byte, *SeshKeys) ([]byte, error)
+
+	// La revolucion
+	ProtectRec([]byte, []byte, *Spec) ([]byte, error)
 }
 
 func (sc *SeshKeys) Print() string {
@@ -159,14 +178,14 @@ func hashToString(hash int) string {
 
 func modeToString(cipherType int) string {
 
-	switch cipherType {
+	/*switch cipherType {
 	case names.CIPHER_STREAM:
 		return "STREAM"
 	case names.CIPHER_CBC:
 		return "CBC"
 	case names.CIPHER_AEAD:
 		return "AEAD"
-	}
+	}*/
 
 	return "Unknown"
 }

@@ -25,9 +25,14 @@ const (
 )
 
 const (
+	PMODE_MTE = iota + 1
+	PMODE_ETM
+	PMODE_AEAD
+)
+
+const (
 	SPEC_WRITE = iota + 1
 	SPEC_READ
-	SPEC_OTHER
 )
 
 type TLSContext struct {
@@ -41,5 +46,4 @@ type TLSContext struct {
 var SpecName = map[int]string{
 	SPEC_WRITE: "write",
 	SPEC_READ:  "read",
-	SPEC_OTHER: "other",
 }

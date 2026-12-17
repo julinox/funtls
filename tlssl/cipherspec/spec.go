@@ -49,7 +49,6 @@ MAC(MAC_write_key,
 //   * Decrypted data must be at least IV_SIZE + MAC_SIZE
 // AEAD ciphersuites:
 import (
-	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
 	"encoding/binary"
@@ -84,7 +83,7 @@ type xCS struct {
 
 func NewCipherSpec(cs suite.Suite, keys *tlssl.Keys, mode, id int) CipherSpec {
 
-	var newSpec xCS
+	/*var newSpec xCS
 
 	if cs == nil || keys == nil {
 		return nil
@@ -122,7 +121,9 @@ func NewCipherSpec(cs suite.Suite, keys *tlssl.Keys, mode, id int) CipherSpec {
 	newSpec.cipherSuite = cs
 	newSpec.srcPoolBuff = ftbuffer.NewPoolBuff(tlssl.MALLOCBUFF,
 		tlssl.SpecName[id])
-	return &newSpec
+	return &newSpec*/
+
+	return nil
 }
 
 func (x *xCS) SeqNumber() uint64 {

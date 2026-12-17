@@ -9,7 +9,7 @@ import (
 	"github.com/julinox/funtls/tlssl/suite"
 )
 
-type x0x009E struct {
+type x009E struct {
 	*suite.SuiteEnv
 	relatedCerts [][]byte
 }
@@ -17,7 +17,7 @@ type x0x009E struct {
 func DheRsaAes128GcmSha256(env *suite.SuiteEnv) (suite.Suite, error) {
 
 	var cNames []string
-	var newSuite x0x009E
+	var newSuite x009E
 
 	if env == nil || env.Pki == nil {
 		return nil, fmt.Errorf("nil env/pki")
@@ -47,19 +47,19 @@ func DheRsaAes128GcmSha256(env *suite.SuiteEnv) (suite.Suite, error) {
 	return &newSuite, nil
 }
 
-func (x *x0x009E) ID() uint16 {
+func (x *x009E) ID() uint16 {
 	return 0x009E
 }
 
-func (x *x0x009E) Name() string {
+func (x *x009E) Name() string {
 	return suite.CipherSuiteNames[x.ID()]
 }
 
-func (x *x0x009E) Info() *suite.SuiteInfo {
+func (x *x009E) Info() *suite.SuiteInfo {
 
 	return &suite.SuiteInfo{
 		Mac:         names.MAC_NONE,
-		CipherMode:  names.CIPHER_AEAD,
+		Mode:        names.MODE_AEAD,
 		Hash:        names.HASH_SHA256,
 		HashSize:    32,
 		Cipher:      names.CIPHER_AES,
@@ -71,22 +71,27 @@ func (x *x0x009E) Info() *suite.SuiteInfo {
 	}
 }
 
-func (x *x0x009E) Cipher(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
-
-	/*if err := x.basicCheck(sk); err != nil {
-		return nil, err
-	}*/
-
-	// Seal does not return error but panics, so God help us
-	//return sk.AEAD.Seal(dst, sk.IV, src, sk.HKey), nil
-	//fmt.Printf("Nonce: %x\n", sk.IV)
-	//fmt.Printf("AAD: %x\n", sk.HKey)
-	ct := sk.AEAD.Seal(dst, sk.IV, src, sk.HKey)
-	//fmt.Printf("CT(%v): %x\n", len(ct), ct)
-	return ct, nil
+func (x *x009E) UnProtectRec(dst, src []byte, cs *suite.Spec) ([]byte, error) {
+	return nil, nil
 }
 
-func (x *x0x009E) CipherNot(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
+func (x *x009E) ProtectRec(dst, src []byte, cs *suite.Spec) ([]byte, error) {
+
+	return nil, nil
+}
+
+// Seal does not return error but panics, so God help us
+func (x *x009E) Cipher(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
+
+	if cap(dst) <= len(src)+_AES_GCM_TAG_SZ {
+		return nil, fmt.Errorf("dst-cap does not meet requiredLen: %v vs %v",
+			cap(dst), len(src))
+	}
+
+	return sk.AEAD.Seal(dst, sk.IV, src, sk.HKey), nil
+}
+
+func (x *x009E) CipherNot(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
 
 	var clearText []byte
 
@@ -112,11 +117,11 @@ func (x *x0x009E) CipherNot(dst, src []byte, sk *suite.SeshKeys) ([]byte, error)
 
 }
 
-func (x *x0x009E) MacMe(data, hashKey []byte) ([]byte, error) {
+func (x *x009E) MacMe(data, hashKey []byte) ([]byte, error) {
 	return nil, fmt.Errorf("0x009E Macintosh not implemented")
 }
 
-func (x *x0x009E) HashMe(data []byte) ([]byte, error) {
+func (x *x009E) HashMe(data []byte) ([]byte, error) {
 
 	if len(data) == 0 {
 		return nil, fmt.Errorf("nil/empty data")
@@ -127,7 +132,7 @@ func (x *x0x009E) HashMe(data []byte) ([]byte, error) {
 	return hasher.Sum(nil), nil
 }
 
-func (x *x0x009E) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
+func (x *x009E) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
 
 	var selecto suite.CertSelection
 
@@ -181,7 +186,7 @@ func (x *x0x009E) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
 	return &selecto
 }
 
-func (x *x0x009E) basicCheck(sk *suite.SeshKeys) error {
+func (x *x009E) basicCheck(sk *suite.SeshKeys) error {
 
 	if sk == nil {
 		return fmt.Errorf("nil SeshKeys(%v)", x.Name())

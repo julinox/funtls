@@ -7,13 +7,13 @@ import (
 	"github.com/julinox/funtls/tlssl/suite"
 )
 
-type x0xC02B struct {
+type xC02B struct {
 	info *suiteBaseInfo
 }
 
 func EcdheEcdsaAes128GcmSha256(env *suite.SuiteEnv) (suite.Suite, error) {
 
-	var newSuite x0xC02B
+	var newSuite xC02B
 
 	if env == nil || env.Pki == nil {
 		return nil, fmt.Errorf("nil env/pki")
@@ -33,15 +33,15 @@ func EcdheEcdsaAes128GcmSha256(env *suite.SuiteEnv) (suite.Suite, error) {
 	return &newSuite, nil
 }
 
-func (x *x0xC02B) ID() uint16 {
+func (x *xC02B) ID() uint16 {
 	return 0xC02B
 }
 
-func (x *x0xC02B) Name() string {
+func (x *xC02B) Name() string {
 	return suite.CipherSuiteNames[x.ID()]
 }
 
-func (x *x0xC02B) Info() *suite.SuiteInfo {
+func (x *xC02B) Info() *suite.SuiteInfo {
 
 	return &suite.SuiteInfo{
 		Mac:         names.MAC_HMAC,
@@ -57,7 +57,12 @@ func (x *x0xC02B) Info() *suite.SuiteInfo {
 	}
 }
 
-func (x *x0xC02B) Cipher(dst []byte, src []byte, sk *suite.SeshKeys) ([]byte, error) {
+func (x *xC02B) ProtectRec(dst, src []byte, cs *suite.Spec) ([]byte, error) {
+
+	return nil, nil
+}
+
+func (x *xC02B) Cipher(dst []byte, src []byte, sk *suite.SeshKeys) ([]byte, error) {
 
 	/*var err error
 
@@ -90,7 +95,7 @@ func (x *x0xC02B) Cipher(dst []byte, src []byte, sk *suite.SeshKeys) ([]byte, er
 	return nil, nil
 }
 
-func (x *x0xC02B) CipherNot(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
+func (x *xC02B) CipherNot(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
 
 	/*var err error
 
@@ -109,19 +114,19 @@ func (x *x0xC02B) CipherNot(dst, src []byte, sk *suite.SeshKeys) ([]byte, error)
 	return nil, nil
 }
 
-func (x *x0xC02B) MacMe(data, hashKey []byte) ([]byte, error) {
+func (x *xC02B) MacMe(data, hashKey []byte) ([]byte, error) {
 	return nil, fmt.Errorf("0xC02B Macintosh not implemented")
 }
 
-func (x *x0xC02B) HashMe(data []byte) ([]byte, error) {
+func (x *xC02B) HashMe(data []byte) ([]byte, error) {
 	return nil, fmt.Errorf("0xC02B HashMe not implemented")
 }
 
-func (x *x0xC02B) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
+func (x *xC02B) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
 	return nil
 }
 
-func (x *x0xC02B) basicCheck(sk *suite.SeshKeys) error {
+func (x *xC02B) basicCheck(sk *suite.SeshKeys) error {
 
 	if sk == nil {
 		return fmt.Errorf("nil SuiteContext(%v)", x.Name())

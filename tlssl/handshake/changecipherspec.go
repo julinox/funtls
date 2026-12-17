@@ -77,11 +77,25 @@ func (x *xChangeCipherSpec) cipeherSpecClient() error {
 	}
 
 	cKeys := x.ctx.GetKeys().ClientKeys
-	newSpec := cipherspec.NewCipherSpec(st, &cKeys, x.ctx.GetMacMode(),
-		tlssl.SPEC_READ)
+
+	// --- DEBUG ---
+	//newSpec := cipherspec.NewCipherSpec(st, &cKeys, x.ctx.GetMacMode(),tlssl.SPEC_READ)
+	cfgSpec := &cipherspec.CipherSpecCfg{
+		RW:         tlssl.SPEC_READ,
+		SeshKeys:   &cKeys,
+		ProtecMode: x.ctx.GetMacMode(),
+	}
+
+	newSpec, err := cipherspec.NewCipherSpec2(st, cfgSpec)
+	if err != nil {
+		return err
+	}
+
 	if newSpec == nil {
 		return fmt.Errorf("nil CipherSpec object create(%v)", x.Name())
 	}
+
+	// --- DEBUG ---/
 
 	x.ctx.SetCipherSpec(CIPHERSPECCLIENT, newSpec)
 	x.tCtx.Lg.Debug("Client CipherSpec created")
@@ -99,11 +113,25 @@ func (x *xChangeCipherSpec) cipeherSpecServer() error {
 	}
 
 	sKeys := x.ctx.GetKeys().ServerKeys
-	newSpec := cipherspec.NewCipherSpec(st, &sKeys, x.ctx.GetMacMode(),
-		tlssl.SPEC_WRITE)
+
+	// --- DEBUG ---
+	//newSpec := cipherspec.NewCipherSpec(st, &sKeys, x.ctx.GetMacMode(),tlssl.SPEC_WRITE)
+	cfgSpec := &cipherspec.CipherSpecCfg{
+		RW:         tlssl.SPEC_WRITE,
+		SeshKeys:   &sKeys,
+		ProtecMode: x.ctx.GetMacMode(),
+	}
+
+	newSpec, err := cipherspec.NewCipherSpec2(nil, cfgSpec)
+	if err != nil {
+		return err
+	}
+
 	if newSpec == nil {
 		return fmt.Errorf("nil CipherSpec object create(%v)", x.Name())
 	}
+
+	// --- DEBUG ---/
 
 	x.ctx.SetCipherSpec(CIPHERSPECSERVER, newSpec)
 	x.tCtx.Lg.Debug("Server CipherSpec created")

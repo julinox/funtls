@@ -11,7 +11,7 @@ import (
 	"github.com/julinox/funtls/tlssl/suite"
 )
 
-type x0x003D struct {
+type x003D struct {
 	*suite.SuiteEnv
 	relatedCerts [][]byte
 }
@@ -19,7 +19,7 @@ type x0x003D struct {
 func RsaAes256CbcSha256(env *suite.SuiteEnv) (suite.Suite, error) {
 
 	var cNames []string
-	var newSuite x0x003D
+	var newSuite x003D
 
 	if env == nil || env.Pki == nil {
 		return nil, fmt.Errorf("nil env/pki")
@@ -49,15 +49,15 @@ func RsaAes256CbcSha256(env *suite.SuiteEnv) (suite.Suite, error) {
 	return &newSuite, nil
 }
 
-func (x *x0x003D) ID() uint16 {
+func (x *x003D) ID() uint16 {
 	return 0x003D
 }
 
-func (x *x0x003D) Name() string {
+func (x *x003D) Name() string {
 	return suite.CipherSuiteNames[x.ID()]
 }
 
-func (x *x0x003D) Info() *suite.SuiteInfo {
+func (x *x003D) Info() *suite.SuiteInfo {
 
 	return &suite.SuiteInfo{
 		Mac:         names.MAC_HMAC,
@@ -73,8 +73,13 @@ func (x *x0x003D) Info() *suite.SuiteInfo {
 	}
 }
 
+func (x *x003D) ProtectRec(dst, src []byte, cs *suite.Spec) ([]byte, error) {
+
+	return nil, nil
+}
+
 // Cipher and MAC
-func (x *x0x003D) Cipher(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
+func (x *x003D) Cipher(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
 
 	var err error
 
@@ -86,7 +91,7 @@ func (x *x0x003D) Cipher(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
 	return aesCBCEncrypt(dst, src, sk.Key, sk.IV)
 }
 
-func (x *x0x003D) CipherNot(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
+func (x *x003D) CipherNot(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
 
 	if err := x.basicCheck(sk); err != nil {
 		return nil, err
@@ -95,7 +100,7 @@ func (x *x0x003D) CipherNot(dst, src []byte, sk *suite.SeshKeys) ([]byte, error)
 	return aesCBCDecrypt(dst, src, sk.Key, sk.IV)
 }
 
-func (x *x0x003D) MacMe(data, hashKey []byte) ([]byte, error) {
+func (x *x003D) MacMe(data, hashKey []byte) ([]byte, error) {
 
 	if len(hashKey) != x.Info().KeySizeHMAC {
 		return nil, fmt.Errorf("invalid hash key size (%v)", x.Name())
@@ -106,7 +111,7 @@ func (x *x0x003D) MacMe(data, hashKey []byte) ([]byte, error) {
 	return hmacHash.Sum(nil), nil
 }
 
-func (x *x0x003D) HashMe(data []byte) ([]byte, error) {
+func (x *x003D) HashMe(data []byte) ([]byte, error) {
 
 	if len(data) == 0 {
 		return nil, fmt.Errorf("nil/empty data")
@@ -117,7 +122,7 @@ func (x *x0x003D) HashMe(data []byte) ([]byte, error) {
 	return hasher.Sum(nil), nil
 }
 
-func (x *x0x003D) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
+func (x *x003D) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
 
 	var selecto suite.CertSelection
 
@@ -152,7 +157,7 @@ func (x *x0x003D) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
 	return &selecto
 }
 
-func (x *x0x003D) basicCheck(sk *suite.SeshKeys) error {
+func (x *x003D) basicCheck(sk *suite.SeshKeys) error {
 
 	if sk == nil {
 		return fmt.Errorf("nil SeshKeys(%v)", x.Name())
