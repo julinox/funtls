@@ -1,8 +1,6 @@
 package ciphersuites
 
 import (
-	"crypto/ecdsa"
-	"crypto/elliptic"
 	"crypto/x509"
 	"fmt"
 	"strings"
@@ -87,6 +85,7 @@ func saToMapSA(sa []uint16) map[uint16]bool {
 // secp384r1 and secp521r1 (yeah nice try secp224r1).
 // So, if the certificate contains an ECDSA key then it must supports
 // one, and only one 'secp' curve
+/*
 func ecGroupName(cert *x509.Certificate) uint16 {
 
 	if cert == nil || cert.PublicKeyAlgorithm != x509.ECDSA {
@@ -109,7 +108,9 @@ func ecGroupName(cert *x509.Certificate) uint16 {
 
 	return names.NOGROUP
 }
+*/
 
+/*
 // Cert's EC-curve must be among SG list
 func sgMatchEcdsa(cert *x509.Certificate, sg []uint16) bool {
 
@@ -130,6 +131,7 @@ func sgMatchEcdsa(cert *x509.Certificate, sg []uint16) bool {
 
 	return false
 }
+*/
 
 func checkEKU(eku []x509.ExtKeyUsage, ku x509.ExtKeyUsage) bool {
 
@@ -232,6 +234,7 @@ func rsaCertSignCheck(cert *x509.Certificate) bool {
 	return true
 }
 
+/*
 // Check cert requirements for TLS_*_ECDSA_* suites
 func ecdsaCertCheck(cert *x509.Certificate) bool {
 
@@ -250,6 +253,7 @@ func ecdsaCertCheck(cert *x509.Certificate) bool {
 
 	return true
 }
+*/
 
 // Match a group from the given list for a given ciphersuite
 // return 0 means no match
@@ -300,6 +304,7 @@ func selectSA(sa []uint16, suiteAuth int, saSupport map[uint16]bool) uint16 {
 	return 0
 }
 
+/*
 func printCertNameType(relatedcerts []*csrCert) string {
 
 	var str string
@@ -318,3 +323,4 @@ func printCertNameType(relatedcerts []*csrCert) string {
 
 	return str
 }
+*/

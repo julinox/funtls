@@ -49,6 +49,7 @@ MAC(MAC_write_key,
 //   * Decrypted data must be at least IV_SIZE + MAC_SIZE
 // AEAD ciphersuites:
 import (
+	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
 	"encoding/binary"
@@ -83,22 +84,22 @@ type xCS struct {
 
 func NewCipherSpec(cs suite.Suite, keys *tlssl.Keys, mode, id int) CipherSpec {
 
-	/*var newSpec xCS
+	var newSpec xCS
 
 	if cs == nil || keys == nil {
 		return nil
 	}
 
 	switch mode {
-	case tlssl.MODE_MTE:
-		newSpec.macMode = tlssl.MODE_MTE
-	case tlssl.MODE_ETM:
-		newSpec.macMode = tlssl.MODE_ETM
+	case tlssl.PMODE_MTE:
+		newSpec.macMode = tlssl.PMODE_MTE
+	case tlssl.PMODE_ETM:
+		newSpec.macMode = tlssl.PMODE_ETM
 	default:
 		return nil
 	}
 
-	if cs.Info().CipherMode == names.CIPHER_AEAD {
+	if cs.Info().Mac == names.MAC_NONE {
 		block, err := aes.NewCipher(keys.Key)
 		if err != nil {
 			return nil
@@ -121,9 +122,7 @@ func NewCipherSpec(cs suite.Suite, keys *tlssl.Keys, mode, id int) CipherSpec {
 	newSpec.cipherSuite = cs
 	newSpec.srcPoolBuff = ftbuffer.NewPoolBuff(tlssl.MALLOCBUFF,
 		tlssl.SpecName[id])
-	return &newSpec*/
-
-	return nil
+	return &newSpec
 }
 
 func (x *xCS) SeqNumber() uint64 {

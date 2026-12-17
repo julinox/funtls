@@ -1,6 +1,8 @@
 package ciphersuites
 
 import (
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/sha256"
 	"crypto/x509"
 	"fmt"
@@ -59,7 +61,7 @@ func (x *x009E) Info() *suite.SuiteInfo {
 
 	return &suite.SuiteInfo{
 		Mac:         names.MAC_NONE,
-		Mode:        names.MODE_AEAD,
+		CipherMode:  names.CMODE_GCM,
 		Hash:        names.HASH_SHA256,
 		HashSize:    32,
 		Cipher:      names.CIPHER_AES,
@@ -71,13 +73,36 @@ func (x *x009E) Info() *suite.SuiteInfo {
 	}
 }
 
-func (x *x009E) UnProtectRec(dst, src []byte, cs *suite.Spec) ([]byte, error) {
+func (x *x009E) UnprotectRec(dst, src []byte, sp *suite.Spec) ([]byte, error) {
+
 	return nil, nil
 }
 
-func (x *x009E) ProtectRec(dst, src []byte, cs *suite.Spec) ([]byte, error) {
+func (x *x009E) ProtectRec(dst, src []byte, sp *suite.Spec) ([]byte, error) {
 
 	return nil, nil
+}
+
+func (x *x009E) CipherAEAD(key []byte) (*suite.AncillaryAEAD, error) {
+
+	var ancAEAD suite.AncillaryAEAD
+
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return nil, err
+	}
+
+	ancAEAD.Cipher, err = cipher.NewGCM(block)
+	if err != nil {
+		return nil, err
+	}
+
+	ancAEAD.NSeed, err = GenerateSZRandom(_AES_GCM_EXP_NONCE_SZ)
+	if err != nil {
+		return nil, err
+	}
+
+	return &ancAEAD, nil
 }
 
 // Seal does not return error but panics, so God help us

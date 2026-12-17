@@ -20,11 +20,6 @@ import (
 const MALLOCBUFF = 1024 * 17
 const VERIFYDATALEN = 12
 const (
-	MODE_MTE = iota + 1
-	MODE_ETM
-)
-
-const (
 	PMODE_MTE = iota + 1
 	PMODE_ETM
 	PMODE_AEAD
@@ -46,4 +41,10 @@ type TLSContext struct {
 var SpecName = map[int]string{
 	SPEC_WRITE: "write",
 	SPEC_READ:  "read",
+}
+
+var SpecPMode = map[int]string{
+	PMODE_ETM:  "Encrypt-Then-MAC",
+	PMODE_MTE:  "MAC-Then-Encrypt",
+	PMODE_AEAD: "AE-AD",
 }

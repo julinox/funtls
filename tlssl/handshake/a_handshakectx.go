@@ -121,7 +121,7 @@ func NewHandShakeContext(lg *logrus.Logger, coms net.Conn) HandShakeContext {
 	newContext.data.expected |= CLIENTKEYEXCHANGE
 	newContext.data.expected |= CHANGECIPHERSPEC
 	newContext.data.expected |= FINISHED
-	newContext.data.macMode = tlssl.MODE_MTE
+	newContext.data.macMode = tlssl.PMODE_MTE
 	newContext.data.extensions = make(map[uint16]bool)
 	return &newContext
 }

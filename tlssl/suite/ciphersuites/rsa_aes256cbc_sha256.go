@@ -11,15 +11,15 @@ import (
 	"github.com/julinox/funtls/tlssl/suite"
 )
 
-type x006B struct {
+type x003D struct {
 	*suite.SuiteEnv
 	relatedCerts [][]byte
 }
 
-func DheRsaAes256CbcSha256(env *suite.SuiteEnv) (suite.Suite, error) {
+func RsaAes256CbcSha256(env *suite.SuiteEnv) (suite.Suite, error) {
 
 	var cNames []string
-	var newSuite x006B
+	var newSuite x003D
 
 	if env == nil || env.Pki == nil {
 		return nil, fmt.Errorf("nil env/pki")
@@ -34,7 +34,7 @@ func DheRsaAes256CbcSha256(env *suite.SuiteEnv) (suite.Suite, error) {
 	newSuite.relatedCerts = make([][]byte, 0)
 	for _, fp := range fingerprints {
 		chain := env.Pki.Get(fp)
-		if len(chain) == 0 || !rsaCertSignCheck(chain[0]) {
+		if len(chain) == 0 || !rsaCertCheck(chain[0]) {
 			continue
 		}
 
@@ -49,19 +49,19 @@ func DheRsaAes256CbcSha256(env *suite.SuiteEnv) (suite.Suite, error) {
 	return &newSuite, nil
 }
 
-func (x *x006B) ID() uint16 {
-	return 0x006B
+func (x *x003D) ID() uint16 {
+	return 0x003D
 }
 
-func (x *x006B) Name() string {
+func (x *x003D) Name() string {
 	return suite.CipherSuiteNames[x.ID()]
 }
 
-func (x *x006B) Info() *suite.SuiteInfo {
+func (x *x003D) Info() *suite.SuiteInfo {
 
 	return &suite.SuiteInfo{
 		Mac:         names.MAC_HMAC,
-		CipherMode:  names.CIPHER_CBC,
+		CipherMode:  names.CMODE_CBC,
 		Hash:        names.HASH_SHA256,
 		HashSize:    sha256.Size,
 		Cipher:      names.CIPHER_AES,
@@ -69,11 +69,26 @@ func (x *x006B) Info() *suite.SuiteInfo {
 		KeySizeHMAC: 32,
 		IVSize:      aes.BlockSize,
 		Auth:        names.SIG_RSA,
-		KeyExchange: names.KX_DHE,
+		KeyExchange: names.KX_RSA,
 	}
 }
 
-func (x *x006B) Cipher(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
+func (x *x003D) UnprotectRec(dst, src []byte, sp *suite.Spec) ([]byte, error) {
+
+	return nil, nil
+}
+
+func (x *x003D) ProtectRec(dst, src []byte, cs *suite.Spec) ([]byte, error) {
+
+	return nil, nil
+}
+
+func (x *x003D) CipherAEAD(key []byte) (*suite.AncillaryAEAD, error) {
+	return nil, fmt.Errorf("Suite '%v' is not AEAD", x.Name())
+}
+
+// Cipher and MAC
+func (x *x003D) Cipher(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
 
 	var err error
 
@@ -85,12 +100,7 @@ func (x *x006B) Cipher(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
 	return aesCBCEncrypt(dst, src, sk.Key, sk.IV)
 }
 
-func (x *x006B) ProtectRec(dst, src []byte, cs *suite.Spec) ([]byte, error) {
-
-	return nil, nil
-}
-
-func (x *x006B) CipherNot(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
+func (x *x003D) CipherNot(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
 
 	if err := x.basicCheck(sk); err != nil {
 		return nil, err
@@ -99,7 +109,7 @@ func (x *x006B) CipherNot(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
 	return aesCBCDecrypt(dst, src, sk.Key, sk.IV)
 }
 
-func (x *x006B) MacMe(data, hashKey []byte) ([]byte, error) {
+func (x *x003D) MacMe(data, hashKey []byte) ([]byte, error) {
 
 	if len(hashKey) != x.Info().KeySizeHMAC {
 		return nil, fmt.Errorf("invalid hash key size (%v)", x.Name())
@@ -110,7 +120,7 @@ func (x *x006B) MacMe(data, hashKey []byte) ([]byte, error) {
 	return hmacHash.Sum(nil), nil
 }
 
-func (x *x006B) HashMe(data []byte) ([]byte, error) {
+func (x *x003D) HashMe(data []byte) ([]byte, error) {
 
 	if len(data) == 0 {
 		return nil, fmt.Errorf("nil/empty data")
@@ -121,7 +131,7 @@ func (x *x006B) HashMe(data []byte) ([]byte, error) {
 	return hasher.Sum(nil), nil
 }
 
-func (x *x006B) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
+func (x *x003D) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
 
 	var selecto suite.CertSelection
 
@@ -131,7 +141,6 @@ func (x *x006B) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
 
 	for _, fp := range x.relatedCerts {
 		chain := x.Pki.Get(fp)
-		saSupport := x.Pki.GetSaSupport(fp)
 		if len(chain) <= 0 {
 			continue
 		}
@@ -150,32 +159,14 @@ func (x *x006B) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
 			continue
 		}
 
-		// Select SG
-		auxSG := selectSG(ct.SG, x.Info().KeyExchange)
-		if auxSG == 0 {
-			continue
-		}
-
-		// Select SA
-		auxSA := selectSA(ct.SA, x.Info().Auth, saSupport)
-		if auxSA == 0 {
-			continue
-		}
-
-		selecto.Group = auxSG
-		selecto.SignatureAlgorithm = auxSA
 		selecto.Fingerprint = fp
 		break
-	}
-
-	if len(selecto.Fingerprint) == 0 {
-		return nil
 	}
 
 	return &selecto
 }
 
-func (x *x006B) basicCheck(sk *suite.SeshKeys) error {
+func (x *x003D) basicCheck(sk *suite.SeshKeys) error {
 
 	if sk == nil {
 		return fmt.Errorf("nil SeshKeys(%v)", x.Name())

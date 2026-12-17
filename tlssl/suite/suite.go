@@ -38,8 +38,6 @@ type Spec struct {
 type SuiteInfo struct {
 	Mac         int // MAC algorithm
 	CipherMode  int
-	Mode        int
-	AEAD        bool
 	Hash        int
 	HashSize    int
 	Cipher      int
@@ -80,7 +78,9 @@ type Suite interface {
 	CipherNot([]byte, []byte, *SeshKeys) ([]byte, error)
 
 	// La revolucion
+	CipherAEAD([]byte) (*AncillaryAEAD, error)
 	ProtectRec([]byte, []byte, *Spec) ([]byte, error)
+	UnprotectRec([]byte, []byte, *Spec) ([]byte, error)
 }
 
 func (sc *SeshKeys) Print() string {

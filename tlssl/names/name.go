@@ -35,11 +35,8 @@ const (
 )
 
 const (
-	CIPHER_STREAM = iota + 50
-	CIPHER_CBC
-	CIPHER_AEAD
-	MODE_AEAD
-	MODE_MAC
+	CMODE_CBC = iota + 50
+	CMODE_GCM
 )
 
 // Types of cert keys

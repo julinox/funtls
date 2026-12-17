@@ -3,6 +3,7 @@ package ciphersuites
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/rand"
 	"encoding/binary"
 	"fmt"
 )
@@ -84,4 +85,18 @@ func aesGCMOpenAAD(current []byte) []byte {
 	copy(newAAD, current)
 	binary.BigEndian.PutUint16(newAAD[len(newAAD)-2:], uint16(actualSz))
 	return newAAD
+}
+
+// Only AES for now, but this hardcoded value dog up a design flaw
+// SPEC must be reformed and MTE/ETM/AEAD must be handled a suite level
+
+func GenerateSZRandom(sz int) ([]byte, error) {
+
+	iv := make([]byte, sz)
+	_, err := rand.Read(iv)
+	if err != nil {
+		return nil, err
+	}
+
+	return iv, nil
 }

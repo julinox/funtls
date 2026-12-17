@@ -45,7 +45,7 @@ func (x *xC02B) Info() *suite.SuiteInfo {
 
 	return &suite.SuiteInfo{
 		Mac:         names.MAC_HMAC,
-		CipherMode:  names.CIPHER_AEAD,
+		CipherMode:  names.CMODE_GCM,
 		Hash:        names.HASH_SHA256,
 		HashSize:    32,
 		Cipher:      names.CIPHER_AES,
@@ -57,9 +57,18 @@ func (x *xC02B) Info() *suite.SuiteInfo {
 	}
 }
 
+func (x *xC02B) UnprotectRec(dst, src []byte, sp *suite.Spec) ([]byte, error) {
+
+	return nil, nil
+}
+
 func (x *xC02B) ProtectRec(dst, src []byte, cs *suite.Spec) ([]byte, error) {
 
 	return nil, nil
+}
+
+func (x *xC02B) CipherAEAD(key []byte) (*suite.AncillaryAEAD, error) {
+	return nil, fmt.Errorf("Suite '%v' is not AEAD", x.Name())
 }
 
 func (x *xC02B) Cipher(dst []byte, src []byte, sk *suite.SeshKeys) ([]byte, error) {
