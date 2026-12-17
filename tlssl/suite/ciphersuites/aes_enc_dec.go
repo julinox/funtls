@@ -3,19 +3,15 @@ package ciphersuites
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"encoding/binary"
 	"fmt"
 )
 
-var _AES_GCM_TAG_SZ_ = 16
-var _AES_GCM_NONCE_SZ_ = 12
-var _AES_GCM_EXPLICIT_NONCE_SZ_ = 8
-var _AES_GCM_AAD_SZ_ = 12 + 1 // For TLS 1.2 AAD is 12+1
-
-type gcmParams struct {
-	key   []byte
-	aad   []byte
-	nonce []byte
-}
+var _AES_GCM_AAD_SZ = 12 + 1
+var _AES_GCM_NONCE_SZ = 12
+var _AES_GCM_TAG_SZ = 16
+var _AES_GCM_EXP_NONCE_SZ = 8
+var _AES_GCM_IMP_NONCE_SZ = 4
 
 func aesCBCEncrypt(dst, src, key, iv []byte) ([]byte, error) {
 
@@ -73,73 +69,20 @@ func aesCBCDecrypt(dst, src, key, iv []byte) ([]byte, error) {
 	return dst[:len(dst)-(paddingLen)-1], nil
 }
 
-func aesGCM(pms *gcmParams) (cipher.AEAD, error) {
+// returns a copy of the AAD the spec built for an AES-GCM
+// record, with its length corrected from the full record payload to the
+// ciphertext length (payload minus explicit nonce and tag). The spec
+// cannot do this itself: explicit nonce and tag sizes are suite-specific,
+// so the adjustment is delegated to the suite to keep the spec agnostic.
+func aesGCMOpenAAD(current []byte) []byte {
 
-	if pms == nil {
-		return nil, fmt.Errorf("nil aes parameters")
-	}
+	var newAAD []byte
 
-	if len(pms.nonce) != _AES_GCM_NONCE_SZ_ {
-		return nil, fmt.Errorf("gcm-nonce size does not match")
-	}
-
-	block, err := aes.NewCipher(pms.key)
-	if err != nil {
-		return nil, err
-	}
-
-	aesgcm, err := cipher.NewGCM(block)
-	if err != nil {
-		return nil, err
-	}
-
-	return aesgcm, nil
+	overhead := _AES_GCM_EXP_NONCE_SZ + _AES_GCM_TAG_SZ
+	currentSZ := int(binary.BigEndian.Uint16(current[len(current)-2:]))
+	newAAD = make([]byte, len(current))
+	actualSz := currentSZ - overhead
+	copy(newAAD, current)
+	binary.BigEndian.PutUint16(newAAD[len(newAAD)-2:], uint16(actualSz))
+	return newAAD
 }
-
-/*
-func aesGCMEncrypt(dst, src []byte, pms *gcmParams) ([]byte, error) {
-
-	aesgcm, err := aesGCM(pms)
-	if err != nil {
-		return nil, err
-	}
-
-	if cap(dst) < len(src)+_AES_GCM_TAG_SZ_ {
-		return nil, fmt.Errorf("dst")
-	}
-
-	outSZ := len(pms.data) + _AES_GCM_TAG_SZ_
-	if cap(pms.out) < outSZ {
-		pms.out = make([]byte, 0, outSZ)
-	}
-
-	// Use [:0] to reset the cursor to the beginning without losing
-	// capacity (cap).
-	// Reminder: Seal performs an append internally, so it will write
-	// from index 0
-	pms.out = aesgcm.Seal(pms.out[:0], pms.ivOrNonce, pms.data, pms.aad)
-	return nil
-}
-
-func aesGCMDecrypto(pms *aesParams) error {
-
-	aesgcm, err := aesGCM(pms)
-	if err != nil {
-		return err
-	}
-
-	if len(pms.data) < _AES_GCM_TAG_SZ_ {
-		return fmt.Errorf("ciphertext too short")
-	}
-
-	outSZ := len(pms.data) - _AES_GCM_TAG_SZ_
-	if cap(pms.out) < outSZ {
-		pms.out = make([]byte, 0, outSZ)
-	}
-
-	// Use [:0] to reset the cursor to the beginning without losing capacity.
-	// Open() performs an append internally, so it will write from index 0
-	pms.out, err = aesgcm.Open(pms.out[:0], pms.ivOrNonce, pms.data, pms.aad)
-	return err
-}
-*/

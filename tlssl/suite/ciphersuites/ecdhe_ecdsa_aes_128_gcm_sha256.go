@@ -131,7 +131,7 @@ func (x *x0xC02B) basicCheck(sk *suite.SeshKeys) error {
 		return fmt.Errorf("invalid key size(%v)", x.Name())
 	}
 
-	if len(sk.IV) != x.Info().IVSize+_AES_GCM_EXPLICIT_NONCE_SZ_ {
+	if len(sk.IV) != x.Info().IVSize+_AES_GCM_EXP_NONCE_SZ {
 		return fmt.Errorf("invalid Nonce size(%v)", x.Name())
 	}
 

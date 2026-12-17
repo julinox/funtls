@@ -49,6 +49,8 @@ MAC(MAC_write_key,
 //   * Decrypted data must be at least IV_SIZE + MAC_SIZE
 // AEAD ciphersuites:
 import (
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/rand"
 	"encoding/binary"
 	"fmt"
@@ -56,8 +58,11 @@ import (
 	"github.com/julinox/funtls/systema"
 	"github.com/julinox/funtls/tlssl"
 	"github.com/julinox/funtls/tlssl/ftbuffer"
+	"github.com/julinox/funtls/tlssl/names"
 	"github.com/julinox/funtls/tlssl/suite"
 )
+
+var _EXPLICIT_NONCED = 8
 
 type CipherSpec interface {
 	SeqNumber() uint64
@@ -67,12 +72,14 @@ type CipherSpec interface {
 }
 
 type xCS struct {
-	specID      int
-	macMode     int
-	seqNum      uint64
-	keys        *tlssl.Keys
-	cipherSuite suite.Suite
-	srcPoolBuff *ftbuffer.PoolBuff
+	specID        int
+	macMode       int
+	seqNum        uint64
+	keys          *tlssl.Keys
+	aead          cipher.AEAD
+	aeadNonceSeed uint64
+	cipherSuite   suite.Suite
+	srcPoolBuff   *ftbuffer.PoolBuff
 }
 
 func NewCipherSpec(cs suite.Suite, keys *tlssl.Keys, mode, id int) CipherSpec {
@@ -90,6 +97,23 @@ func NewCipherSpec(cs suite.Suite, keys *tlssl.Keys, mode, id int) CipherSpec {
 		newSpec.macMode = tlssl.MODE_ETM
 	default:
 		return nil
+	}
+
+	if cs.Info().CipherMode == names.CIPHER_AEAD {
+		block, err := aes.NewCipher(keys.Key)
+		if err != nil {
+			return nil
+		}
+
+		newSpec.aead, err = cipher.NewGCM(block)
+		if err != nil {
+			return nil
+		}
+
+		newSpec.aeadNonceSeed, err = aeadNonce(cs)
+		if err != nil {
+			return nil
+		}
 	}
 
 	newSpec.specID = id
@@ -190,4 +214,25 @@ func generateIVNonce(sz int) ([]byte, error) {
 	}
 
 	return iv, nil
+}
+
+// Only AES for now, but this hardcoded value dog up a design flaw
+// SPEC must be reformed and MTE/ETM/AEAD must be handled a suite level
+func aeadNonce(cs suite.Suite) (uint64, error) {
+
+	var err error
+	var seed []byte
+
+	switch cs.Info().Cipher {
+	case names.CIPHER_AES:
+		seed, err = generateIVNonce(_EXPLICIT_NONCED)
+	default:
+		return 0, fmt.Errorf("only support for AEAD: AES-GCM")
+	}
+
+	if err != nil {
+		return 0, err
+	}
+
+	return binary.BigEndian.Uint64(seed), nil
 }

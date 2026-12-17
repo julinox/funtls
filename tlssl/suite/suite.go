@@ -16,8 +16,8 @@ import (
 
 type SeshKeys struct {
 	Key  []byte
-	HKey []byte // for GCM ciphers this is AAD
-	IV   []byte // for GCM ciphers this is Nonce
+	HKey []byte // for GCM ciphers this is AAD (i.e SEQ_NUM | TLS_HEADER)
+	IV   []byte // for GCM ciphers this is implicit_nonce (PRF IV)
 	AEAD cipher.AEAD
 }
 

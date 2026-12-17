@@ -23,7 +23,7 @@ const (
 
 const (
 	MAC_HMAC = iota + 30
-	MAC_AEAD
+	MAC_NONE
 )
 
 const (

@@ -1,6 +1,7 @@
 package ciphersuites
 
 import (
+	"crypto/sha256"
 	"crypto/x509"
 	"fmt"
 
@@ -57,14 +58,14 @@ func (x *x0x009E) Name() string {
 func (x *x0x009E) Info() *suite.SuiteInfo {
 
 	return &suite.SuiteInfo{
-		Mac:         names.MAC_HMAC,
+		Mac:         names.MAC_NONE,
 		CipherMode:  names.CIPHER_AEAD,
 		Hash:        names.HASH_SHA256,
 		HashSize:    32,
 		Cipher:      names.CIPHER_AES,
 		KeySize:     16,
-		KeySizeHMAC: 32,
-		IVSize:      12,
+		KeySizeHMAC: 0,
+		IVSize:      4,
 		Auth:        names.SIG_RSA,
 		KeyExchange: names.KX_DHE,
 	}
@@ -72,21 +73,43 @@ func (x *x0x009E) Info() *suite.SuiteInfo {
 
 func (x *x0x009E) Cipher(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
 
-	if err := x.basicCheck(sk); err != nil {
+	/*if err := x.basicCheck(sk); err != nil {
 		return nil, err
-	}
+	}*/
 
 	// Seal does not return error but panics, so God help us
-	return sk.AEAD.Seal(dst, sk.IV, src, sk.HKey), nil
+	//return sk.AEAD.Seal(dst, sk.IV, src, sk.HKey), nil
+	//fmt.Printf("Nonce: %x\n", sk.IV)
+	//fmt.Printf("AAD: %x\n", sk.HKey)
+	ct := sk.AEAD.Seal(dst, sk.IV, src, sk.HKey)
+	//fmt.Printf("CT(%v): %x\n", len(ct), ct)
+	return ct, nil
 }
 
 func (x *x0x009E) CipherNot(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
 
+	var clearText []byte
+
 	if err := x.basicCheck(sk); err != nil {
 		return nil, err
 	}
 
-	return sk.AEAD.Open(dst, sk.IV, src, sk.HKey)
+	if len(src) < _AES_GCM_EXP_NONCE_SZ+_AES_GCM_TAG_SZ {
+		return nil, fmt.Errorf("record data invalid sz")
+	}
+
+	cipherText := src[_AES_GCM_EXP_NONCE_SZ:]
+	aad := aesGCMOpenAAD(sk.HKey)
+	nonce := make([]byte, 0, _AES_GCM_IMP_NONCE_SZ+_AES_GCM_EXP_NONCE_SZ)
+	nonce = append(nonce, sk.IV...)
+	nonce = append(nonce, src[:_AES_GCM_EXP_NONCE_SZ]...)
+	clearText, err := sk.AEAD.Open(dst, nonce, cipherText, aad)
+	if err != nil {
+		return nil, err
+	}
+
+	return clearText, nil
+
 }
 
 func (x *x0x009E) MacMe(data, hashKey []byte) ([]byte, error) {
@@ -94,7 +117,14 @@ func (x *x0x009E) MacMe(data, hashKey []byte) ([]byte, error) {
 }
 
 func (x *x0x009E) HashMe(data []byte) ([]byte, error) {
-	return nil, fmt.Errorf("0x009E HashMe not implemented")
+
+	if len(data) == 0 {
+		return nil, fmt.Errorf("nil/empty data")
+	}
+
+	hasher := sha256.New()
+	hasher.Write(data)
+	return hasher.Sum(nil), nil
 }
 
 func (x *x0x009E) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
@@ -161,14 +191,15 @@ func (x *x0x009E) basicCheck(sk *suite.SeshKeys) error {
 		return fmt.Errorf("nil AEAD-session(%v)", x.Name())
 	}
 
-	if len(sk.IV) != sk.AEAD.NonceSize() {
+	if len(sk.IV) != _AES_GCM_IMP_NONCE_SZ {
 		return fmt.Errorf("Nonce size differs from required: have '%v' (%v)",
-			_AES_GCM_NONCE_SZ_, x.Name())
+			_AES_GCM_NONCE_SZ, x.Name())
 	}
 
-	if len(sk.HKey) != _AES_GCM_AAD_SZ_ {
+	if len(sk.HKey) != _AES_GCM_AAD_SZ {
 		return fmt.Errorf("AAD size differs from required: have '%v' (%v)",
-			_AES_GCM_AAD_SZ_, x.Name())
+			_AES_GCM_AAD_SZ, x.Name())
 	}
+
 	return nil
 }

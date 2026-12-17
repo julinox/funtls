@@ -1,7 +1,9 @@
 package cipherspec
 
 import (
+	"encoding/binary"
 	"fmt"
+	"reflect"
 
 	"github.com/julinox/funtls/systema"
 	"github.com/julinox/funtls/tlssl"
@@ -27,7 +29,7 @@ func (x *xCS) encryptRec(dst, src []byte, ct uint8) ([]byte, error) {
 		}
 
 	} else if x.cipherSuite.Info().CipherMode == names.CIPHER_AEAD {
-		record, err = x.encryptAEAD()
+		record, err = x.encryptAEAD(dst, src, ct)
 
 	} else {
 		return nil, fmt.Errorf("unsupported CipherType: %v",
@@ -155,6 +157,38 @@ func (x *xCS) encryptETM(dst, src []byte, ct uint8) ([]byte, error) {
 	return append(header, fragment...), nil
 }
 
-func (x *xCS) encryptAEAD() ([]byte, error) {
-	return nil, fmt.Errorf("encryptAEAD not implemented yet")
+func (x *xCS) encryptAEAD(dst, src []byte, ct uint8) ([]byte, error) {
+
+	var aad []byte
+	var nonce []byte
+	var sk suite.SeshKeys
+
+	// AAD build
+	myself := systema.MyName()
+	header := tlssl.TLSHeadPacket(&tlssl.TLSHeader{
+		ContentType: tlssl.ContentTypeType(ct),
+		Version:     tlssl.TLS_VERSION1_2,
+		Len:         len(src),
+	})
+
+	aad = make([]byte, 0, int(reflect.TypeOf(x.seqNum).Size())+len(header))
+	aad = binary.BigEndian.AppendUint64(aad, x.seqNum)
+	aad = append(aad, header...)
+
+	// Nonce build
+	nonce = make([]byte, 0, len(x.keys.IV)+_EXPLICIT_NONCED)
+	nonce = append(nonce, x.keys.IV...)
+	nonce = binary.BigEndian.AppendUint64(nonce, x.aeadNonceSeed+x.seqNum)
+
+	// SK
+	sk.HKey = aad
+	sk.IV = nonce
+	sk.AEAD = x.aead
+	cipherText, err := x.cipherSuite.Cipher(dst, src, &sk)
+	if err != nil {
+		return nil, fmt.Errorf("%v: %v", myself, err)
+	}
+
+	fmt.Printf("Ciphered? %x\n", cipherText)
+	return cipherText, nil
 }

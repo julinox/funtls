@@ -1,7 +1,9 @@
 package cipherspec
 
 import (
+	"encoding/binary"
 	"fmt"
+	"reflect"
 
 	"crypto/hmac"
 
@@ -37,7 +39,7 @@ func (x *xCS) decryptRec(dst []byte, src []byte) ([]byte, error) {
 		}
 
 	} else if x.cipherSuite.Info().CipherMode == names.CIPHER_AEAD {
-		opaque, err = x.decryptAEAD(tRec)
+		opaque, err = x.decryptAEAD(dst, tRec)
 
 	} else {
 		return nil, fmt.Errorf("unsupported CipherType: %v",
@@ -148,6 +150,28 @@ func (x *xCS) decryptETM(dst []byte, tRec *tlssl.TLSRecord) ([]byte, error) {
 	return clearText, nil
 }
 
-func (x *xCS) decryptAEAD(tRec *tlssl.TLSRecord) ([]byte, error) {
-	return nil, fmt.Errorf("decryptAEAD not implemented yet")
+// The AAD length is wrong: it counts the explicit nonce and the tag. It is
+// not subtracted here because both sizes are cipher-suite dependent; the
+// correction is delegated to the suite.
+func (x *xCS) decryptAEAD(dst []byte, tRec *tlssl.TLSRecord) ([]byte, error) {
+
+	var aad []byte
+	var sk suite.SeshKeys
+
+	myself := systema.MyName()
+	header := tlssl.TLSHeadPacket(tRec.Header)
+	aad = make([]byte, 0, int(reflect.TypeOf(x.seqNum).Size())+len(header))
+	aad = binary.BigEndian.AppendUint64(aad, x.seqNum)
+	aad = append(aad, header...)
+
+	// Sesh keys setting
+	sk.AEAD = x.aead
+	sk.HKey = aad
+	sk.IV = x.keys.IV
+	clearText, err := x.cipherSuite.CipherNot(dst, tRec.Msg, &sk)
+	if err != nil {
+		return nil, fmt.Errorf("%v: %v", myself, err)
+	}
+
+	return clearText, nil
 }
