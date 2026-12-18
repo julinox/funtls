@@ -8,12 +8,6 @@ import (
 	"fmt"
 )
 
-var _AES_GCM_AAD_SZ = 12 + 1
-var _AES_GCM_NONCE_SZ = 12
-var _AES_GCM_TAG_SZ = 16
-var _AES_GCM_EXP_NONCE_SZ = 8
-var _AES_GCM_IMP_NONCE_SZ = 4
-
 func aesCBCEncrypt(dst, src, key, iv []byte) ([]byte, error) {
 
 	padLen := aes.BlockSize - (len(src) % aes.BlockSize)
@@ -78,7 +72,7 @@ func aesGCMOpenAAD(current []byte) []byte {
 
 	var newAAD []byte
 
-	overhead := _AES_GCM_EXP_NONCE_SZ + _AES_GCM_TAG_SZ
+	overhead := _AESGCM_EXP_NONCE_SZ + _AESGCM_TAG_SZ
 	currentSZ := int(binary.BigEndian.Uint16(current[len(current)-2:]))
 	newAAD = make([]byte, len(current))
 	actualSz := currentSZ - overhead
@@ -92,6 +86,7 @@ func aesGCMOpenAAD(current []byte) []byte {
 
 func GenerateSZRandom(sz int) ([]byte, error) {
 
+	fmt.Printf("GENERA Z RANDOM")
 	iv := make([]byte, sz)
 	_, err := rand.Read(iv)
 	if err != nil {

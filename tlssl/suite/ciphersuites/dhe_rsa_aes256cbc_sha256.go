@@ -87,15 +87,15 @@ func (x *x006B) Cipher(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
 
 func (x *x006B) UnprotectRec(dst, src []byte, sp *suite.Spec) ([]byte, error) {
 
-	return nil, nil
+	return nil, fmt.Errorf("Unprotect WIP: %v", x.Name())
 }
 
 func (x *x006B) ProtectRec(dst, src []byte, cs *suite.Spec) ([]byte, error) {
 
-	return nil, nil
+	return nil, fmt.Errorf("Protect WIP: %v", x.Name())
 }
 
-func (x *x006B) CipherAEAD(key []byte) (*suite.AncillaryAEAD, error) {
+func (x *x006B) NewCipherAEAD(key []byte, seed bool) (*suite.AncAEAD, error) {
 	return nil, fmt.Errorf("Suite '%v' is not AEAD", x.Name())
 }
 

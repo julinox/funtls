@@ -74,8 +74,7 @@ func (x *x009E) Info() *suite.SuiteInfo {
 }
 
 func (x *x009E) UnprotectRec(dst, src []byte, sp *suite.Spec) ([]byte, error) {
-
-	return nil, nil
+	return aesGCMOpen(dst, src, sp)
 }
 
 func (x *x009E) ProtectRec(dst, src []byte, sp *suite.Spec) ([]byte, error) {
@@ -83,9 +82,9 @@ func (x *x009E) ProtectRec(dst, src []byte, sp *suite.Spec) ([]byte, error) {
 	return nil, nil
 }
 
-func (x *x009E) CipherAEAD(key []byte) (*suite.AncillaryAEAD, error) {
+func (x *x009E) NewCipherAEAD(key []byte, seed bool) (*suite.AncAEAD, error) {
 
-	var ancAEAD suite.AncillaryAEAD
+	var ancAEAD suite.AncAEAD
 
 	block, err := aes.NewCipher(key)
 	if err != nil {
@@ -97,7 +96,10 @@ func (x *x009E) CipherAEAD(key []byte) (*suite.AncillaryAEAD, error) {
 		return nil, err
 	}
 
-	ancAEAD.NSeed, err = GenerateSZRandom(_AES_GCM_EXP_NONCE_SZ)
+	if seed {
+		ancAEAD.NSeed, err = GenerateSZRandom(_AESGCM_EXP_NONCE_SZ)
+	}
+
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +110,7 @@ func (x *x009E) CipherAEAD(key []byte) (*suite.AncillaryAEAD, error) {
 // Seal does not return error but panics, so God help us
 func (x *x009E) Cipher(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
 
-	if cap(dst) <= len(src)+_AES_GCM_TAG_SZ {
+	if cap(dst) <= len(src)+_AESGCM_TAG_SZ {
 		return nil, fmt.Errorf("dst-cap does not meet requiredLen: %v vs %v",
 			cap(dst), len(src))
 	}
@@ -124,22 +126,21 @@ func (x *x009E) CipherNot(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
 		return nil, err
 	}
 
-	if len(src) < _AES_GCM_EXP_NONCE_SZ+_AES_GCM_TAG_SZ {
+	if len(src) < _AESGCM_EXP_NONCE_SZ+_AESGCM_TAG_SZ {
 		return nil, fmt.Errorf("record data invalid sz")
 	}
 
-	cipherText := src[_AES_GCM_EXP_NONCE_SZ:]
+	cipherText := src[_AESGCM_EXP_NONCE_SZ:]
 	aad := aesGCMOpenAAD(sk.HKey)
-	nonce := make([]byte, 0, _AES_GCM_IMP_NONCE_SZ+_AES_GCM_EXP_NONCE_SZ)
+	nonce := make([]byte, 0, _AESGCM_IMP_NONCE_SZ+_AESGCM_EXP_NONCE_SZ)
 	nonce = append(nonce, sk.IV...)
-	nonce = append(nonce, src[:_AES_GCM_EXP_NONCE_SZ]...)
+	nonce = append(nonce, src[:_AESGCM_EXP_NONCE_SZ]...)
 	clearText, err := sk.AEAD.Open(dst, nonce, cipherText, aad)
 	if err != nil {
 		return nil, err
 	}
 
 	return clearText, nil
-
 }
 
 func (x *x009E) MacMe(data, hashKey []byte) ([]byte, error) {
@@ -213,7 +214,7 @@ func (x *x009E) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
 
 func (x *x009E) basicCheck(sk *suite.SeshKeys) error {
 
-	if sk == nil {
+	/*if sk == nil {
 		return fmt.Errorf("nil SeshKeys(%v)", x.Name())
 	}
 
@@ -229,7 +230,7 @@ func (x *x009E) basicCheck(sk *suite.SeshKeys) error {
 	if len(sk.HKey) != _AES_GCM_AAD_SZ {
 		return fmt.Errorf("AAD size differs from required: have '%v' (%v)",
 			_AES_GCM_AAD_SZ, x.Name())
-	}
+	}*/
 
 	return nil
 }

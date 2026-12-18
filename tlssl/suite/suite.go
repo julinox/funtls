@@ -21,18 +21,18 @@ type SeshKeys struct {
 	AEAD cipher.AEAD
 }
 
-type AncillaryAEAD struct {
+type AncAEAD struct {
 	NSeed  []byte
 	Cipher cipher.AEAD
 }
 
 type Spec struct {
+	ProtecMode int
 	Key        []byte
 	HKey       []byte
 	IV         []byte
 	SeqNum     uint64
-	ProtecMode int
-	AAEAD      *AncillaryAEAD
+	AAEAD      *AncAEAD
 }
 
 type SuiteInfo struct {
@@ -78,7 +78,7 @@ type Suite interface {
 	CipherNot([]byte, []byte, *SeshKeys) ([]byte, error)
 
 	// La revolucion
-	CipherAEAD([]byte) (*AncillaryAEAD, error)
+	NewCipherAEAD([]byte, bool) (*AncAEAD, error)
 	ProtectRec([]byte, []byte, *Spec) ([]byte, error)
 	UnprotectRec([]byte, []byte, *Spec) ([]byte, error)
 }

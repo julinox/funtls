@@ -59,15 +59,15 @@ func (x *xC02B) Info() *suite.SuiteInfo {
 
 func (x *xC02B) UnprotectRec(dst, src []byte, sp *suite.Spec) ([]byte, error) {
 
-	return nil, nil
+	return nil, fmt.Errorf("Unprotect WIP: %v", x.Name())
 }
 
 func (x *xC02B) ProtectRec(dst, src []byte, cs *suite.Spec) ([]byte, error) {
 
-	return nil, nil
+	return nil, fmt.Errorf("Protect WIP: %v", x.Name())
 }
 
-func (x *xC02B) CipherAEAD(key []byte) (*suite.AncillaryAEAD, error) {
+func (x *xC02B) NewCipherAEAD(key []byte, seed bool) (*suite.AncAEAD, error) {
 	return nil, fmt.Errorf("Suite '%v' is not AEAD", x.Name())
 }
 
@@ -145,7 +145,7 @@ func (x *xC02B) basicCheck(sk *suite.SeshKeys) error {
 		return fmt.Errorf("invalid key size(%v)", x.Name())
 	}
 
-	if len(sk.IV) != x.Info().IVSize+_AES_GCM_EXP_NONCE_SZ {
+	if len(sk.IV) != x.Info().IVSize+_AESGCM_EXP_NONCE_SZ {
 		return fmt.Errorf("invalid Nonce size(%v)", x.Name())
 	}
 

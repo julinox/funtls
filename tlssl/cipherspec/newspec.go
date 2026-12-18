@@ -15,11 +15,12 @@ type CipherSpecCfg struct {
 }
 
 type xSpec struct {
-	pMode  int //
-	rw     int //
-	seqNum uint64
-	keys   *tlssl.Keys //
-	cs     suite.Suite //
+	pMode   int //
+	rw      int //
+	seqNum  uint64
+	keys    *tlssl.Keys //
+	cs      suite.Suite //
+	aeadANC *suite.AncAEAD
 }
 
 func NewCipherSpec2(cs suite.Suite, cfg *CipherSpecCfg) (CipherSpec, error) {
@@ -31,7 +32,7 @@ func NewCipherSpec2(cs suite.Suite, cfg *CipherSpecCfg) (CipherSpec, error) {
 		return nil, fmt.Errorf("nil spec config")
 	}
 
-	if err = cfgCheck1(cs, cfg); err != nil {
+	if err = cfgCheck(cs, cfg); err != nil {
 		return nil, err
 
 	}
@@ -45,9 +46,17 @@ func NewCipherSpec2(cs suite.Suite, cfg *CipherSpecCfg) (CipherSpec, error) {
 	}
 
 	if newSpec.pMode == tlssl.PMODE_AEAD {
-		fmt.Println("CREA EL AEAD")
+		if cfg.RW == tlssl.SPEC_WRITE {
+			newSpec.aeadANC, err = cs.NewCipherAEAD(newSpec.keys.Key, true)
+		} else {
+			newSpec.aeadANC, err = cs.NewCipherAEAD(newSpec.keys.Key, false)
+		}
+
+		if err != nil {
+			return nil, err
+		}
 	}
-	fmt.Println("P-Mode: ", tlssl.SpecPMode[newSpec.pMode])
+
 	return &newSpec, nil
 }
 
@@ -72,11 +81,32 @@ func (x *xSpec) EncryptRec(dst, src []byte, ct uint8) ([]byte, error) {
 
 func (x *xSpec) DecryptRec(dst, src []byte) ([]byte, error) {
 
-	//x.cs.
-	return nil, fmt.Errorf("DEC-SPEC2 WIP")
+	if err := dataCheck(src); err != nil {
+		return nil, err
+	}
+
+	pt, err := x.cs.UnprotectRec(dst, src, x.setSTSpec())
+	if err0 := x.SeqNumIncrement(); err0 != nil {
+		return nil, err0
+	}
+
+	return pt, err
 }
 
-func cfgCheck1(st suite.Suite, cfg *CipherSpecCfg) error {
+func (x *xSpec) setSTSpec() *suite.Spec {
+
+	var newStSpec suite.Spec
+
+	newStSpec.ProtecMode = x.pMode
+	newStSpec.Key = x.keys.Key
+	newStSpec.HKey = x.keys.Hkey
+	newStSpec.IV = x.keys.IV
+	newStSpec.SeqNum = x.seqNum
+	newStSpec.AAEAD = x.aeadANC
+	return &newStSpec
+}
+
+func cfgCheck(st suite.Suite, cfg *CipherSpecCfg) error {
 
 	if st == nil {
 		return fmt.Errorf("nil suite")
@@ -109,6 +139,21 @@ func cfgCheck1(st suite.Suite, cfg *CipherSpecCfg) error {
 		break
 	default:
 		return fmt.Errorf("unknow spec role")
+	}
+
+	return nil
+}
+
+func dataCheck(src []byte) error {
+
+	if len(src) < tlssl.TLS_HEADER_SIZE {
+		return fmt.Errorf("Data-len less thant TLS-Header sz")
+	}
+
+	head := tlssl.TLSHead(src[:tlssl.TLS_HEADER_SIZE])
+	if len(src)-tlssl.TLS_HEADER_SIZE != head.Len {
+		return fmt.Errorf("data-len mismatch reported len: %v | %v",
+			len(src), head.Len)
 	}
 
 	return nil
