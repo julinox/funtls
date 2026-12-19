@@ -86,7 +86,7 @@ func (x *xChangeCipherSpec) cipeherSpecClient() error {
 		ProtecMode: x.ctx.GetMacMode(),
 	}
 
-	newSpec, err := cipherspec.NewCipherSpec2(st, cfgSpec)
+	newSpec, err := cipherspec.NewCipherSpec(st, cfgSpec)
 	if err != nil {
 		return err
 	}
@@ -122,7 +122,7 @@ func (x *xChangeCipherSpec) cipeherSpecServer() error {
 		ProtecMode: x.ctx.GetMacMode(),
 	}
 
-	newSpec, err := cipherspec.NewCipherSpec2(nil, cfgSpec)
+	newSpec, err := cipherspec.NewCipherSpec(st, cfgSpec)
 	if err != nil {
 		return err
 	}

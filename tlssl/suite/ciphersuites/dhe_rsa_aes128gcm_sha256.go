@@ -8,15 +8,15 @@ import (
 	"fmt"
 
 	"github.com/julinox/funtls/tlssl/names"
-	"github.com/julinox/funtls/tlssl/suite"
+	stt "github.com/julinox/funtls/tlssl/suite"
 )
 
 type x009E struct {
-	*suite.SuiteEnv
+	*stt.SuiteEnv
 	relatedCerts [][]byte
 }
 
-func DheRsaAes128GcmSha256(env *suite.SuiteEnv) (suite.Suite, error) {
+func DheRsaAes128GcmSha256(env *stt.SuiteEnv) (stt.Suite, error) {
 
 	var cNames []string
 	var newSuite x009E
@@ -54,12 +54,12 @@ func (x *x009E) ID() uint16 {
 }
 
 func (x *x009E) Name() string {
-	return suite.CipherSuiteNames[x.ID()]
+	return stt.CipherSuiteNames[x.ID()]
 }
 
-func (x *x009E) Info() *suite.SuiteInfo {
+func (x *x009E) Info() *stt.SuiteInfo {
 
-	return &suite.SuiteInfo{
+	return &stt.SuiteInfo{
 		Mac:         names.MAC_NONE,
 		CipherMode:  names.CMODE_GCM,
 		Hash:        names.HASH_SHA256,
@@ -73,18 +73,18 @@ func (x *x009E) Info() *suite.SuiteInfo {
 	}
 }
 
-func (x *x009E) UnprotectRec(dst, src []byte, sp *suite.Spec) ([]byte, error) {
+// dst, src, conten-type, spec
+func (x *x009E) ProtectRec(d, s []byte, c uint8, p *stt.Spec) ([]byte, error) {
+	return aesGCMSeal(d, s, c, p)
+}
+
+func (x *x009E) UnprotectRec(dst, src []byte, sp *stt.Spec) ([]byte, error) {
 	return aesGCMOpen(dst, src, sp)
 }
 
-func (x *x009E) ProtectRec(dst, src []byte, sp *suite.Spec) ([]byte, error) {
+func (x *x009E) NewCipherAEAD(key []byte, seed bool) (*stt.AncAEAD, error) {
 
-	return nil, nil
-}
-
-func (x *x009E) NewCipherAEAD(key []byte, seed bool) (*suite.AncAEAD, error) {
-
-	var ancAEAD suite.AncAEAD
+	var ancAEAD stt.AncAEAD
 
 	block, err := aes.NewCipher(key)
 	if err != nil {
@@ -108,7 +108,7 @@ func (x *x009E) NewCipherAEAD(key []byte, seed bool) (*suite.AncAEAD, error) {
 }
 
 // Seal does not return error but panics, so God help us
-func (x *x009E) Cipher(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
+func (x *x009E) Cipher(dst, src []byte, sk *stt.SeshKeys) ([]byte, error) {
 
 	if cap(dst) <= len(src)+_AESGCM_TAG_SZ {
 		return nil, fmt.Errorf("dst-cap does not meet requiredLen: %v vs %v",
@@ -118,7 +118,7 @@ func (x *x009E) Cipher(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
 	return sk.AEAD.Seal(dst, sk.IV, src, sk.HKey), nil
 }
 
-func (x *x009E) CipherNot(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
+func (x *x009E) CipherNot(dst, src []byte, sk *stt.SeshKeys) ([]byte, error) {
 
 	var clearText []byte
 
@@ -158,9 +158,9 @@ func (x *x009E) HashMe(data []byte) ([]byte, error) {
 	return hasher.Sum(nil), nil
 }
 
-func (x *x009E) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
+func (x *x009E) CertMe(ct *stt.CertCriteria) *stt.CertSelection {
 
-	var selecto suite.CertSelection
+	var selecto stt.CertSelection
 
 	if ct == nil {
 		return nil
@@ -212,7 +212,7 @@ func (x *x009E) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
 	return &selecto
 }
 
-func (x *x009E) basicCheck(sk *suite.SeshKeys) error {
+func (x *x009E) basicCheck(sk *stt.SeshKeys) error {
 
 	/*if sk == nil {
 		return fmt.Errorf("nil SeshKeys(%v)", x.Name())

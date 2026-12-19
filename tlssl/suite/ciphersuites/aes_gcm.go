@@ -15,17 +15,68 @@ var _AESGCM_EXP_NONCE_SZ = 8
 var _AESGCM_IMP_NONCE_SZ = 4
 var _AESGCM_OVERHEAD_SZ = _AESGCM_EXP_NONCE_SZ + _AESGCM_TAG_SZ
 
+func aesGCMSeal(dst, src []byte, ct uint8, spec *suite.Spec) ([]byte, error) {
+
+	var aad []byte
+	var nonce []byte
+	var expNonce []byte
+
+	if spec == nil {
+		return nil, fmt.Errorf("nil suite.spec")
+	}
+
+	if spec.AAEAD == nil {
+		return nil, fmt.Errorf("nil suite.spec.aead")
+	}
+
+	if cap(dst) < len(src)+tlssl.TLS_HEADER_SIZE+_AESGCM_OVERHEAD_SZ {
+		return nil, fmt.Errorf("dst buffer low cap")
+	}
+
+	// explicit_nonce = nonce_seed + seqNumb
+	eNonce := binary.BigEndian.Uint64(spec.AAEAD.NSeed) + spec.SeqNum
+	expNonce = make([]byte, _AESGCM_EXP_NONCE_SZ)
+	binary.BigEndian.PutUint64(expNonce, eNonce)
+
+	// nonce = implicit_nonce | explicit_nonce
+	nonce = append(nonce, spec.IV...)
+	nonce = append(nonce, expNonce...)
+
+	// AAD = seq_num | TLS_HEADER (type | version | len)
+	seqNumSz := binary.Size(spec.SeqNum)
+	headerAAD := tlssl.TLSHeadPacket(&tlssl.TLSHeader{
+		ContentType: tlssl.ContentTypeType(ct),
+		Version:     tlssl.TLS_VERSION1_2,
+		Len:         len(src),
+	})
+
+	aad = make([]byte, seqNumSz, seqNumSz+tlssl.TLS_HEADER_SIZE)
+	binary.BigEndian.PutUint64(aad, spec.SeqNum)
+	aad = append(aad, headerAAD...)
+
+	// build final Record (+ Seal)
+	finalHeader := tlssl.TLSHeadPacket(&tlssl.TLSHeader{
+		ContentType: tlssl.ContentTypeType(ct),
+		Version:     tlssl.TLS_VERSION1_2,
+		Len:         len(expNonce) + len(src) + _AESGCM_TAG_SZ,
+	})
+
+	dst = append(dst, finalHeader...)
+	dst = append(dst, expNonce...)
+	return spec.AAEAD.Cipher.Seal(dst, nonce, src, aad), nil
+}
+
 func aesGCMOpen(dst, src []byte, spec *suite.Spec) ([]byte, error) {
 
 	var aad []byte
 	var nonce []byte
 
 	if spec == nil {
-		return nil, fmt.Errorf("nil suite.Spec")
+		return nil, fmt.Errorf("nil suite.spec")
 	}
 
 	if spec.AAEAD == nil {
-		return nil, fmt.Errorf("nil suite.Spec.aead")
+		return nil, fmt.Errorf("nil suite.spec.aead")
 	}
 
 	if len(src) < tlssl.TLS_HEADER_SIZE+_AESGCM_OVERHEAD_SZ {
@@ -40,7 +91,7 @@ func aesGCMOpen(dst, src []byte, spec *suite.Spec) ([]byte, error) {
 	data := src[tlssl.TLS_HEADER_SIZE:]
 	cipherText := data[_AESGCM_EXP_NONCE_SZ:]
 
-	// nonce = implicit_nonce | explicit_noce
+	// nonce = implicit_nonce | explicit_nonce
 	nonce = append(nonce, spec.IV...)
 	nonce = append(nonce, data[:_AESGCM_EXP_NONCE_SZ]...)
 

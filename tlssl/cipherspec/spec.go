@@ -1,135 +1,70 @@
 package cipherspec
 
-/*
-struct {
-	ContentType type;
-	ProtocolVersion version;
-	uint16 length;
-	select (SecurityParameters.cipher_type) {
-		case stream: GenericStreamCipher;
-		case block: GenericBlockCipher;
-		case aead: GenericAEADCipher;
-	} fragment;
-} TLSCiphertext
-
- struct {
-	opaque IV[SecurityParameters.record_iv_length];
-	block-ciphered struct {
-		opaque content[TLSCompressed.length];
-		opaque MAC[SecurityParameters.mac_length];
-		uint8 padding[GenericBlockCipher.padding_length];
-		uint8 padding_length;
-	};
-} GenericBlockCipher;
-
-MAC(MAC_write_key,
-	seq_num +
-	TLSCompressed.type +
-	TLSCompressed.version +
-	TLSCompressed.length +
-	TLSCompressed.fragment);
-*/
-
-// When ciphersuite uses CBC (Cipher Block Chaining) the MAC
-// (Message Authentication Code) is computed separately. That
-// means that MAC mode (MTE/ETM) only happens on CBC ciphersuites.
-
-// When ciphersuite uses AEAD (Authenticated Encryption with Associated Data),
-// the MAC is included in the ciphertext, and the MAC computation
-// is integrated into the encryption process. In this case, the MAC
-// is not computed separately, and the MACMode does not affect the
-// encryption/decryption process. The AEAD ciphersuite handles both
-// encryption and MAC computation in a single step.
-//
-// Decrypt/Encryt functions validate several length of the input
-// In general, the following rules apply:
-//   * TLS Record must be at least TLS_HEADER_SIZE + LEN_SIZE
-// CBC ciphersuites:
-//   * Must have at least TLS_HEADER_SIZE + IV_SIZE + MAC_SIZE
-//   * Decrypted data must be at least IV_SIZE + MAC_SIZE
-// AEAD ciphersuites:
 import (
-	"crypto/aes"
-	"crypto/cipher"
-	"crypto/rand"
-	"encoding/binary"
 	"fmt"
 
-	"github.com/julinox/funtls/systema"
 	"github.com/julinox/funtls/tlssl"
-	"github.com/julinox/funtls/tlssl/ftbuffer"
 	"github.com/julinox/funtls/tlssl/names"
 	"github.com/julinox/funtls/tlssl/suite"
 )
 
-var _EXPLICIT_NONCED = 8
-
-type CipherSpec interface {
-	SeqNumber() uint64
-	SeqNumIncrement() error
-	EncryptRec([]byte, []byte, uint8) ([]byte, error)
-	DecryptRec([]byte, []byte) ([]byte, error)
+type CipherSpecCfg struct {
+	RW         int
+	ProtecMode int
+	SeshKeys   *tlssl.Keys
 }
 
-type xCS struct {
-	specID        int
-	macMode       int
-	seqNum        uint64
-	keys          *tlssl.Keys
-	aead          cipher.AEAD
-	aeadNonceSeed uint64
-	cipherSuite   suite.Suite
-	srcPoolBuff   *ftbuffer.PoolBuff
+type xSpec struct {
+	pMode   int //
+	rw      int //
+	seqNum  uint64
+	keys    *tlssl.Keys //
+	cs      suite.Suite //
+	aeadANC *suite.AncAEAD
 }
 
-func NewCipherSpec(cs suite.Suite, keys *tlssl.Keys, mode, id int) CipherSpec {
+func NewCipherSpec(cs suite.Suite, cfg *CipherSpecCfg) (CipherSpec, error) {
 
-	var newSpec xCS
+	var err error
+	var newSpec xSpec
 
-	if cs == nil || keys == nil {
-		return nil
+	if cfg == nil {
+		return nil, fmt.Errorf("nil spec config")
 	}
 
-	switch mode {
-	case tlssl.PMODE_MTE:
-		newSpec.macMode = tlssl.PMODE_MTE
-	case tlssl.PMODE_ETM:
-		newSpec.macMode = tlssl.PMODE_ETM
-	default:
-		return nil
+	if err = cfgCheck(cs, cfg); err != nil {
+		return nil, err
+
 	}
 
+	newSpec.cs = cs
+	newSpec.rw = cfg.RW
+	newSpec.keys = cfg.SeshKeys
+	newSpec.pMode = cfg.ProtecMode
 	if cs.Info().Mac == names.MAC_NONE {
-		block, err := aes.NewCipher(keys.Key)
-		if err != nil {
-			return nil
+		newSpec.pMode = tlssl.PMODE_AEAD
+	}
+
+	if newSpec.pMode == tlssl.PMODE_AEAD {
+		if cfg.RW == tlssl.SPEC_WRITE {
+			newSpec.aeadANC, err = cs.NewCipherAEAD(newSpec.keys.Key, true)
+		} else {
+			newSpec.aeadANC, err = cs.NewCipherAEAD(newSpec.keys.Key, false)
 		}
 
-		newSpec.aead, err = cipher.NewGCM(block)
 		if err != nil {
-			return nil
-		}
-
-		newSpec.aeadNonceSeed, err = aeadNonce(cs)
-		if err != nil {
-			return nil
+			return nil, err
 		}
 	}
 
-	newSpec.specID = id
-	newSpec.seqNum = 0
-	newSpec.keys = keys
-	newSpec.cipherSuite = cs
-	newSpec.srcPoolBuff = ftbuffer.NewPoolBuff(tlssl.MALLOCBUFF,
-		tlssl.SpecName[id])
-	return &newSpec
+	return &newSpec, nil
 }
 
-func (x *xCS) SeqNumber() uint64 {
+func (x *xSpec) SeqNumber() uint64 {
 	return x.seqNum
 }
 
-func (x *xCS) SeqNumIncrement() error {
+func (x *xSpec) SeqNumIncrement() error {
 
 	if x.seqNum == ^uint64(0) {
 		return fmt.Errorf("sequence number overflow")
@@ -139,100 +74,92 @@ func (x *xCS) SeqNumIncrement() error {
 	return nil
 }
 
-// Returns a buffer containing a TLS encrypted record, ready to be
-// send on the wire ('pt' means 'plaintext')
-func (x *xCS) EncryptRec(dst []byte, src []byte, ct uint8) ([]byte, error) {
+func (x *xSpec) EncryptRec(dst, src []byte, ct uint8) ([]byte, error) {
 
-	if x.srcPoolBuff == nil {
-		return nil, fmt.Errorf("nil srcpoolbuff for encrypt")
-	}
-
-	record, err := x.encryptRec(dst, src, ct)
+	pt, err := x.cs.ProtectRec(dst, src, ct, x.setSTSpec())
 	if err0 := x.SeqNumIncrement(); err0 != nil {
-		return nil, err
-	}
-
-	return record, err
-}
-
-// Returns a buffer containing pure plaintext.
-// 'ct' is the ciphertext to decipher
-func (x *xCS) DecryptRec(dst []byte, src []byte) ([]byte, error) {
-
-	if x.srcPoolBuff == nil {
-		return nil, fmt.Errorf("nill srcpoolbuff for decrypt")
-	}
-
-	pt, err := x.decryptRec(dst, src)
-	if err0 := x.SeqNumIncrement(); err0 != nil {
-		return nil, err
+		return nil, err0
 	}
 
 	return pt, err
 }
 
-// Returns a buffer containing the MAC calculated for the given data.
-func (x *xCS) macintosh(data []byte, ct uint8) ([]byte, error) {
+func (x *xSpec) DecryptRec(dst, src []byte) ([]byte, error) {
 
-	var macData []byte
-	var macTLSHeader tlssl.TLSHeader
-
-	t := tlssl.ContentTypeType(ct)
-	myself := systema.MyName()
-	switch t {
-	case tlssl.ContentTypeHandshake,
-		tlssl.ContentTypeAlert,
-		tlssl.ContentTypeApplicationData:
-		break
-
-	default:
-		return nil, fmt.Errorf("invalid ContentType(%v): %d", myself, t)
-	}
-
-	macTLSHeader.ContentType = t
-	macTLSHeader.Version = tlssl.TLS_VERSION1_2
-	macTLSHeader.Len = len(data)
-	macData = append(macData, seqNumToBytes(x.seqNum)...)
-	macData = append(macData, tlssl.TLSHeadPacket(&macTLSHeader)...)
-	macData = append(macData, data...)
-	return x.cipherSuite.MacMe(macData, x.keys.Hkey)
-}
-
-func seqNumToBytes(sn uint64) []byte {
-
-	seqNumBytes := make([]byte, 8)
-	binary.BigEndian.PutUint64(seqNumBytes, sn)
-	return seqNumBytes
-}
-
-func generateIVNonce(sz int) ([]byte, error) {
-
-	iv := make([]byte, sz)
-	_, err := rand.Read(iv)
-	if err != nil {
+	if err := dataCheck(src); err != nil {
 		return nil, err
 	}
 
-	return iv, nil
+	pt, err := x.cs.UnprotectRec(dst, src, x.setSTSpec())
+	if err0 := x.SeqNumIncrement(); err0 != nil {
+		return nil, err0
+	}
+
+	return pt, err
 }
 
-// Only AES for now, but this hardcoded value dog up a design flaw
-// SPEC must be reformed and MTE/ETM/AEAD must be handled a suite level
-func aeadNonce(cs suite.Suite) (uint64, error) {
+func (x *xSpec) setSTSpec() *suite.Spec {
 
-	var err error
-	var seed []byte
+	var newStSpec suite.Spec
 
-	switch cs.Info().Cipher {
-	case names.CIPHER_AES:
-		seed, err = generateIVNonce(_EXPLICIT_NONCED)
+	newStSpec.ProtecMode = x.pMode
+	newStSpec.Key = x.keys.Key
+	newStSpec.HKey = x.keys.Hkey
+	newStSpec.IV = x.keys.IV
+	newStSpec.SeqNum = x.seqNum
+	newStSpec.AAEAD = x.aeadANC
+	return &newStSpec
+}
+
+func cfgCheck(st suite.Suite, cfg *CipherSpecCfg) error {
+
+	if st == nil {
+		return fmt.Errorf("nil suite")
+	}
+
+	if cfg.SeshKeys.Key == nil {
+		return fmt.Errorf("nil Keys")
+	}
+
+	if len(cfg.SeshKeys.Key) != st.Info().KeySize {
+		return fmt.Errorf("Key sz mismatch")
+	}
+	if len(cfg.SeshKeys.IV) != st.Info().IVSize {
+		return fmt.Errorf("IV-Key sz mismatch")
+	}
+
+	if len(cfg.SeshKeys.Hkey) != st.Info().KeySizeHMAC {
+		return fmt.Errorf("HKey sz mismatch")
+	}
+
+	switch cfg.ProtecMode {
+	case tlssl.PMODE_MTE, tlssl.PMODE_ETM:
+		break
 	default:
-		return 0, fmt.Errorf("only support for AEAD: AES-GCM")
+		return fmt.Errorf("unknow protect mode")
 	}
 
-	if err != nil {
-		return 0, err
+	switch cfg.RW {
+	case tlssl.SPEC_READ, tlssl.SPEC_WRITE:
+		break
+	default:
+		return fmt.Errorf("unknow spec role")
 	}
 
-	return binary.BigEndian.Uint64(seed), nil
+	return nil
+}
+
+func dataCheck(src []byte) error {
+
+	if len(src) < tlssl.TLS_HEADER_SIZE {
+		return fmt.Errorf("Data-len less thant TLS-Header sz")
+	}
+
+	head := tlssl.TLSHead(src[:tlssl.TLS_HEADER_SIZE])
+	if len(src)-tlssl.TLS_HEADER_SIZE != head.Len {
+		return fmt.Errorf("data-len mismatch reported len: %v | %v",
+			len(src), head.Len)
+	}
+
+	return nil
 }

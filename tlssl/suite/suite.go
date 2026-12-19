@@ -79,7 +79,7 @@ type Suite interface {
 
 	// La revolucion
 	NewCipherAEAD([]byte, bool) (*AncAEAD, error)
-	ProtectRec([]byte, []byte, *Spec) ([]byte, error)
+	ProtectRec([]byte, []byte, uint8, *Spec) ([]byte, error)
 	UnprotectRec([]byte, []byte, *Spec) ([]byte, error)
 }
 

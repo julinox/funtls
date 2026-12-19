@@ -90,7 +90,7 @@ func (x *x006B) UnprotectRec(dst, src []byte, sp *suite.Spec) ([]byte, error) {
 	return nil, fmt.Errorf("Unprotect WIP: %v", x.Name())
 }
 
-func (x *x006B) ProtectRec(dst, src []byte, cs *suite.Spec) ([]byte, error) {
+func (x *x006B) ProtectRec(dst, src []byte, ct uint8, cs *suite.Spec) ([]byte, error) {
 
 	return nil, fmt.Errorf("Protect WIP: %v", x.Name())
 }
