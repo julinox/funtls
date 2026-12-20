@@ -13,7 +13,6 @@ import (
 
 type x009E struct {
 	*stt.SuiteEnv
-	relatedCerts [][]byte
 }
 
 func DheRsaAes128GcmSha256(env *stt.SuiteEnv) (stt.Suite, error) {
@@ -31,18 +30,18 @@ func DheRsaAes128GcmSha256(env *stt.SuiteEnv) (stt.Suite, error) {
 		return nil, fmt.Errorf("no cert fingerprints found")
 	}
 
-	newSuite.relatedCerts = make([][]byte, 0)
+	newSuite.RelatedCerts = make([][]byte, 0)
 	for _, fp := range fingerprints {
 		chain := env.Pki.Get(fp)
 		if len(chain) == 0 || !rsaCertSignCheck(chain[0]) {
 			continue
 		}
 
-		newSuite.relatedCerts = append(newSuite.relatedCerts, fp)
+		newSuite.RelatedCerts = append(newSuite.RelatedCerts, fp)
 		cNames = append(cNames, chain[0].Subject.CommonName)
 	}
 
-	if len(newSuite.relatedCerts) == 0 {
+	if len(newSuite.RelatedCerts) == 0 {
 		return nil, fmt.Errorf("no cert match")
 	}
 
@@ -63,7 +62,7 @@ func (x *x009E) Info() *stt.SuiteInfo {
 		Mac:         names.MAC_NONE,
 		CipherMode:  names.CMODE_GCM,
 		Hash:        names.HASH_SHA256,
-		HashSize:    32,
+		HashSize:    sha256.Size,
 		Cipher:      names.CIPHER_AES,
 		KeySize:     16,
 		KeySizeHMAC: 0,
@@ -73,7 +72,7 @@ func (x *x009E) Info() *stt.SuiteInfo {
 	}
 }
 
-// dst, src, conten-type, spec
+// dst, src, content-type, spec
 func (x *x009E) ProtectRec(d, s []byte, c uint8, p *stt.Spec) ([]byte, error) {
 	return aesGCMSeal(d, s, c, p)
 }
@@ -107,55 +106,8 @@ func (x *x009E) NewCipherAEAD(key []byte, seed bool) (*stt.AncAEAD, error) {
 	return &ancAEAD, nil
 }
 
-// Seal does not return error but panics, so God help us
-func (x *x009E) Cipher(dst, src []byte, sk *stt.SeshKeys) ([]byte, error) {
-
-	if cap(dst) <= len(src)+_AESGCM_TAG_SZ {
-		return nil, fmt.Errorf("dst-cap does not meet requiredLen: %v vs %v",
-			cap(dst), len(src))
-	}
-
-	return sk.AEAD.Seal(dst, sk.IV, src, sk.HKey), nil
-}
-
-func (x *x009E) CipherNot(dst, src []byte, sk *stt.SeshKeys) ([]byte, error) {
-
-	var clearText []byte
-
-	if err := x.basicCheck(sk); err != nil {
-		return nil, err
-	}
-
-	if len(src) < _AESGCM_EXP_NONCE_SZ+_AESGCM_TAG_SZ {
-		return nil, fmt.Errorf("record data invalid sz")
-	}
-
-	cipherText := src[_AESGCM_EXP_NONCE_SZ:]
-	aad := aesGCMOpenAAD(sk.HKey)
-	nonce := make([]byte, 0, _AESGCM_IMP_NONCE_SZ+_AESGCM_EXP_NONCE_SZ)
-	nonce = append(nonce, sk.IV...)
-	nonce = append(nonce, src[:_AESGCM_EXP_NONCE_SZ]...)
-	clearText, err := sk.AEAD.Open(dst, nonce, cipherText, aad)
-	if err != nil {
-		return nil, err
-	}
-
-	return clearText, nil
-}
-
 func (x *x009E) MacMe(data, hashKey []byte) ([]byte, error) {
 	return nil, fmt.Errorf("0x009E Macintosh not implemented")
-}
-
-func (x *x009E) HashMe(data []byte) ([]byte, error) {
-
-	if len(data) == 0 {
-		return nil, fmt.Errorf("nil/empty data")
-	}
-
-	hasher := sha256.New()
-	hasher.Write(data)
-	return hasher.Sum(nil), nil
 }
 
 func (x *x009E) CertMe(ct *stt.CertCriteria) *stt.CertSelection {
@@ -166,7 +118,7 @@ func (x *x009E) CertMe(ct *stt.CertCriteria) *stt.CertSelection {
 		return nil
 	}
 
-	for _, fp := range x.relatedCerts {
+	for _, fp := range x.RelatedCerts {
 		chain := x.Pki.Get(fp)
 		saSupport := x.Pki.GetSaSupport(fp)
 		if len(chain) <= 0 {
@@ -212,9 +164,56 @@ func (x *x009E) CertMe(ct *stt.CertCriteria) *stt.CertSelection {
 	return &selecto
 }
 
+/*
+func (x *x009E) Cipher(dst, src []byte, sk *stt.SeshKeys) ([]byte, error) {
+
+	if cap(dst) <= len(src)+_AESGCM_TAG_SZ {
+		return nil, fmt.Errorf("dst-cap does not meet requiredLen: %v vs %v",
+			cap(dst), len(src))
+	}
+
+	return sk.AEAD.Seal(dst, sk.IV, src, sk.HKey), nil
+}
+
+func (x *x009E) CipherNot(dst, src []byte, sk *stt.SeshKeys) ([]byte, error) {
+
+	var clearText []byte
+
+	if err := x.basicCheck(sk); err != nil {
+		return nil, err
+	}
+
+	if len(src) < _AESGCM_EXP_NONCE_SZ+_AESGCM_TAG_SZ {
+		return nil, fmt.Errorf("record data invalid sz")
+	}
+
+	cipherText := src[_AESGCM_EXP_NONCE_SZ:]
+	aad := aesGCMOpenAAD(sk.HKey)
+	nonce := make([]byte, 0, _AESGCM_IMP_NONCE_SZ+_AESGCM_EXP_NONCE_SZ)
+	nonce = append(nonce, sk.IV...)
+	nonce = append(nonce, src[:_AESGCM_EXP_NONCE_SZ]...)
+	clearText, err := sk.AEAD.Open(dst, nonce, cipherText, aad)
+	if err != nil {
+		return nil, err
+	}
+
+	return clearText, nil
+}
+
+func (x *x009E) HashMe(data []byte) ([]byte, error) {
+
+	if len(data) == 0 {
+		return nil, fmt.Errorf("nil/empty data")
+	}
+
+	hasher := sha256.New()
+	hasher.Write(data)
+	return hasher.Sum(nil), nil
+}
+
 func (x *x009E) basicCheck(sk *stt.SeshKeys) error {
 
-	/*if sk == nil {
+	if sk == nil {
 		return fmt.Errorf("nil SeshKeys(%v)", x.Name())
 	}
 
@@ -230,7 +229,8 @@ func (x *x009E) basicCheck(sk *stt.SeshKeys) error {
 	if len(sk.HKey) != _AES_GCM_AAD_SZ {
 		return fmt.Errorf("AAD size differs from required: have '%v' (%v)",
 			_AES_GCM_AAD_SZ, x.Name())
-	}*/
+	}
 
 	return nil
 }
+*/

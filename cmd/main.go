@@ -61,10 +61,10 @@ func main() {
 		return
 	}
 
-	//curly(hearit)
+	curly(hearit)
 	//fixed(hearit)
 	//openssl(hearit)
-	fileDownload(hearit)
+	//fileDownload(hearit)
 	//custom(hearit)
 	//closing(hearit)
 	//hearit.Close()

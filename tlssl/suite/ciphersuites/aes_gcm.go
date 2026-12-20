@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 
+	"github.com/julinox/funtls/systema"
 	"github.com/julinox/funtls/tlssl"
 	"github.com/julinox/funtls/tlssl/suite"
 )
@@ -21,16 +22,17 @@ func aesGCMSeal(dst, src []byte, ct uint8, spec *suite.Spec) ([]byte, error) {
 	var nonce []byte
 	var expNonce []byte
 
+	myself := systema.MyName()
 	if spec == nil {
-		return nil, fmt.Errorf("nil suite.spec")
+		return nil, fmt.Errorf("%v | nil suite.spec", myself)
 	}
 
 	if spec.AAEAD == nil {
-		return nil, fmt.Errorf("nil suite.spec.aead")
+		return nil, fmt.Errorf("%v | nil suite.spec.aead", myself)
 	}
 
 	if cap(dst) < len(src)+tlssl.TLS_HEADER_SIZE+_AESGCM_OVERHEAD_SZ {
-		return nil, fmt.Errorf("dst buffer low cap")
+		return nil, fmt.Errorf("%v | dst buffer low cap", myself)
 	}
 
 	// explicit_nonce = nonce_seed + seqNumb
@@ -71,20 +73,21 @@ func aesGCMOpen(dst, src []byte, spec *suite.Spec) ([]byte, error) {
 	var aad []byte
 	var nonce []byte
 
+	myself := systema.MyName()
 	if spec == nil {
-		return nil, fmt.Errorf("nil suite.spec")
+		return nil, fmt.Errorf("%v | nil suite.spec", myself)
 	}
 
 	if spec.AAEAD == nil {
-		return nil, fmt.Errorf("nil suite.spec.aead")
+		return nil, fmt.Errorf("%v | nil suite.spec.aead", myself)
 	}
 
 	if len(src) < tlssl.TLS_HEADER_SIZE+_AESGCM_OVERHEAD_SZ {
-		return nil, fmt.Errorf("TLS record mismatch sz 1")
+		return nil, fmt.Errorf("%v | TLS record mismatch sz 1", myself)
 	}
 
 	if cap(dst) < len(src)-(tlssl.TLS_HEADER_SIZE+_AESGCM_OVERHEAD_SZ) {
-		return nil, fmt.Errorf("dst buffer inssuficient cap")
+		return nil, fmt.Errorf("%v | dst buffer inssuficient cap", myself)
 	}
 
 	header := tlssl.TLSHead(src)

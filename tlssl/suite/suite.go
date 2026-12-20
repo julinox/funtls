@@ -61,8 +61,9 @@ type CertSelection struct {
 }
 
 type SuiteEnv struct {
-	IsClient bool
-	Pki      pki.CertPKI
+	IsClient     bool
+	Pki          pki.CertPKI
+	RelatedCerts [][]byte
 }
 
 type InitSuite func(*SuiteEnv) (Suite, error)
@@ -71,11 +72,11 @@ type Suite interface {
 	ID() uint16
 	Name() string
 	Info() *SuiteInfo
-	HashMe([]byte) ([]byte, error)
+	//HashMe([]byte) ([]byte, error)
 	MacMe([]byte, []byte) ([]byte, error)
 	CertMe(*CertCriteria) *CertSelection
-	Cipher([]byte, []byte, *SeshKeys) ([]byte, error)
-	CipherNot([]byte, []byte, *SeshKeys) ([]byte, error)
+	//Cipher([]byte, []byte, *SeshKeys) ([]byte, error)
+	//CipherNot([]byte, []byte, *SeshKeys) ([]byte, error)
 
 	// La revolucion
 	NewCipherAEAD([]byte, bool) (*AncAEAD, error)
