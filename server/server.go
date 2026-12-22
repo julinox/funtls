@@ -130,9 +130,9 @@ func initTLSSuites(pk pki.CertPKI, lg *logrus.Logger) (mx.ModTLSSuite, error) {
 	var tSuite mx.ModTLSSuite
 	var supportedSuites = map[uint16]suite.InitSuite{
 		//0x009E: cst.DheRsaAes128GcmSha256,
-		//0x003D: cst.RsaAes256CbcSha256,
+		0x003D: cst.RsaAes256CbcSha256,
 		//0x0035: cst.RsaAes256CbcSha,
-		0x006B: cst.DheRsaAes256CbcSha256,
+		//0x006B: cst.DheRsaAes256CbcSha256,
 	}
 
 	tSuite, err = mx.NewModTLSSuite(lg)

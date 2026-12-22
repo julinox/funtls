@@ -194,3 +194,43 @@ func (x *xCS) encryptAEAD(dst, src []byte, ct uint8) ([]byte, error) {
 
 	return nil, fmt.Errorf("Evolucion")
 }
+
+
+
+	myself := systema.MyName()
+	ivSZ := hp.csuite.Info().IVSize
+	hashSZ := hp.csuite.Info().HashSize
+	overHead := tlssl.TLS_HEADER_SIZE + ivSZ + hashSZ
+	if len(src) < overHead {
+		return nil, fmt.Errorf("%v | TLS record incomplete", myself)
+	}
+
+	header := tlssl.TLSHead(src[:tlssl.TLS_HEADER_SIZE])
+	if len(src)-tlssl.TLS_HEADER_SIZE != header.Len {
+		return nil, fmt.Errorf("%v | TLS record len mismatch", myself)
+	}
+
+	if hp.spec.SeqNum == 0 {
+		iv = hp.spec.IV
+		cipherText = src[tlssl.TLS_HEADER_SIZE : len(src)-hashSZ]
+	} else {
+		iv = src[tlssl.TLS_HEADER_SIZE : tlssl.TLS_HEADER_SIZE+ivSZ]
+		cipherText = src[tlssl.TLS_HEADER_SIZE+ivSZ : len(src)-hashSZ]
+	}
+
+	// MAC checking
+	givenMAC = src[len(src)-hp.csuite.Info().HashSize:]
+	computedMAC, err := macintosh(cipherText, uint8(header.ContentType), hp)
+	if err != nil {
+		return nil, fmt.Errorf("%v | MAC calc err: %v", myself, err)
+	}
+
+	if !hmac.Equal(givenMAC, computedMAC) {
+		return nil, fmt.Errorf("%v | MAC mismatch(%v)", myself)
+	}
+
+1603030050
+b3fe84702a01ad28ecedcd5c12eb9057749b0234a57e27bd17af38bd6732f48d5aaf1a3b056f0e7f5872a76ffb5eb3c7
+b3fe84702a01ad28ecedcd5c12eb9057749b0234a57e27bd17af38bd6732f48d5aaf1a3b056f0e7f5872a76ffb5eb3c7
+
+0ebbd8c5e89baa0a45a0c22636bbc3a3efffd6e281ceeb968346d8816d6433ab

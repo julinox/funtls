@@ -73,24 +73,23 @@ func (x *x006B) Info() *stt.SuiteInfo {
 	}
 }
 
-// dst, src, content-type, spec
+// params: dst, src, content-type, spec
 func (x *x006B) ProtectRec(d, s []byte, c uint8, p *stt.Spec) ([]byte, error) {
 
-	fmt.Printf("Modo: %v\n", tlssl.SpecPMode[p.ProtecMode])
+	helper := &csHelper{
+		csuite:      x,
+		spec:        p,
+		contentType: c,
+	}
+
+	if p.ProtecMode == tlssl.PMODE_ETM {
+		return aesCBCEncryptETM(d, s, helper)
+	}
+
 	return nil, fmt.Errorf("Protect WIP: %v", x.Name())
 }
 
 func (x *x006B) UnprotectRec(dst, src []byte, sp *stt.Spec) ([]byte, error) {
-
-	/*buf := []byte{
-		0x17, 0x03, 0x03, 0x00, 0x30,
-		0x0B, 0x0B, 0x0B, 0x0B, 0x0B, 0x0B, 0x0B, 0x0B,
-		0x0B, 0x0B, 0x0B, 0x0B, 0x0B, 0x0B, 0x0B, 0x0B,
-		0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C,
-		0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C,
-		0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C,
-		0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C,
-	}*/
 
 	helper := &csHelper{
 		csuite: x,
@@ -101,7 +100,7 @@ func (x *x006B) UnprotectRec(dst, src []byte, sp *stt.Spec) ([]byte, error) {
 		return aesCBCDecryptETM(dst, src, helper)
 	}
 
-	return nil, fmt.Errorf("Unprotect WIP: %v", x.Name())
+	return nil, fmt.Errorf("FALTA CBC-MTE: %v", x.Name())
 }
 
 func (x *x006B) NewCipherAEAD(key []byte, seed bool) (*stt.AncAEAD, error) {

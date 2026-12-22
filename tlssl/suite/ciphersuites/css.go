@@ -10,8 +10,9 @@ import (
 )
 
 type csHelper struct {
-	spec   *stt.Spec
-	csuite stt.Suite
+	spec        *stt.Spec
+	csuite      stt.Suite
+	contentType uint8
 }
 
 func macintosh(data []byte, ct uint8, hp *csHelper) ([]byte, error) {
