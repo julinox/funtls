@@ -1,10 +1,7 @@
 package ciphersuites
 
 import (
-	"crypto/aes"
-	"crypto/cipher"
 	"crypto/hmac"
-	"crypto/rand"
 	"fmt"
 
 	"github.com/julinox/funtls/systema"
@@ -18,16 +15,6 @@ import (
 //   - The first IV-Sized bytes of the decrypted message are "random" bytes,
 //     the rest is HandshakeHeader + verified data + MAC (if MTE).
 //   - The MAC is computed over the HandshakeHeader and the verified data.
-// func aesCBCDecryptMTE(){}
-
-// When seqnum is zero it means we are dealing with the FINISHED message
-// which (based on observation) has the following implications:
-//   - The IV to use is the derived one (x.keys.IV).
-//   - The first IV-Sized bytes of the encrypted message are random bytes,
-//   - MAC is calculated over the plaintext (HandshakeHeader + verified data).
-//   - No IV preceding the ciphertext.
-//   - Final TLS record is: [TLSHEADER | E( IV | pt | MAC)], where pt is
-//     HandshakeHeader + verified data
 func aesCBCDecryptETM(dst, src []byte, hp *csHelper) ([]byte, error) {
 
 	var iv []byte
@@ -35,7 +22,7 @@ func aesCBCDecryptETM(dst, src []byte, hp *csHelper) ([]byte, error) {
 	var cipherText []byte
 
 	if len(src) == 0 || hp == nil {
-		return nil, fmt.Errorf("are you kidding me?")
+		return nil, fmt.Errorf("cipherspec helper unsetted")
 	}
 
 	myself := systema.MyName()
@@ -61,14 +48,14 @@ func aesCBCDecryptETM(dst, src []byte, hp *csHelper) ([]byte, error) {
 
 	// MAC checking
 	givenMAC = src[len(src)-hp.csuite.Info().HashSize:]
-	auxMAC := src[tlssl.TLS_HEADER_SIZE : len(src)-hp.csuite.Info().HashSize]
-	computedMAC, err := macintosh(auxMAC, uint8(header.ContentType), hp)
+	auxPtr := src[tlssl.TLS_HEADER_SIZE : len(src)-hp.csuite.Info().HashSize]
+	computedMAC, err := macintosh(auxPtr, uint8(header.ContentType), hp)
 	if err != nil {
 		return nil, fmt.Errorf("%v | MAC calc err: %v", myself, err)
 	}
 
 	if !hmac.Equal(givenMAC, computedMAC) {
-		return nil, fmt.Errorf("%v | ggg- MAC mismatch", myself)
+		return nil, fmt.Errorf("%v | MAC mismatch", myself)
 	}
 
 	// Decrypt
@@ -93,7 +80,7 @@ func aesCBCEncryptETM(dst, src []byte, hp *csHelper) ([]byte, error) {
 	var cipherText []byte
 
 	if hp == nil {
-		return nil, fmt.Errorf("are you kidding me?")
+		return nil, fmt.Errorf("cipherspec helper unsetted")
 	}
 
 	myself := systema.MyName()
@@ -141,67 +128,118 @@ func aesCBCEncryptETM(dst, src []byte, hp *csHelper) ([]byte, error) {
 	return append(dst, computedMAC...), nil
 }
 
-func aesCBCEncrypt(dst, src, key, iv []byte) ([]byte, error) {
+func aesCBCDecryptMTE(dst, src []byte, hp *csHelper) ([]byte, error) {
 
-	padLen := aes.BlockSize - (len(src) % aes.BlockSize)
-	requiredLen := len(src) + padLen
-	if cap(dst) < requiredLen {
-		return nil, fmt.Errorf("cap shorter than req-len: %v", requiredLen)
+	var iv []byte
+	var givenMAC []byte
+	var cipherText []byte
+
+	if len(src) == 0 || hp == nil {
+		return nil, fmt.Errorf("cipherspec helper unsetted")
 	}
 
-	dst = dst[:requiredLen]
-	copy(dst, src)
-	padding := dst[len(src):]
-	padByte := byte(padLen - 1)
-	for i := range padding {
-		padding[i] = padByte
+	myself := systema.MyName()
+	ivSZ := hp.csuite.Info().IVSize
+	hashSZ := hp.csuite.Info().HashSize
+	overHead := tlssl.TLS_HEADER_SIZE + ivSZ + hashSZ
+	if len(src) < overHead {
+		return nil, fmt.Errorf("%v | TLS record incomplete", myself)
 	}
 
-	block, err := aes.NewCipher(key)
+	header := tlssl.TLSHead(src[:tlssl.TLS_HEADER_SIZE])
+	if len(src)-tlssl.TLS_HEADER_SIZE != header.Len {
+		return nil, fmt.Errorf("%v | TLS record len mismatch", myself)
+	}
+
+	if hp.spec.SeqNum == 0 {
+		iv = hp.spec.IV
+		cipherText = src[tlssl.TLS_HEADER_SIZE:]
+	} else {
+		iv = src[tlssl.TLS_HEADER_SIZE : tlssl.TLS_HEADER_SIZE+ivSZ]
+		cipherText = src[tlssl.TLS_HEADER_SIZE+ivSZ:]
+	}
+
+	// Decrypt
+	dst, err := aesCBCDecrypt(dst, cipherText, hp.spec.Key, iv)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%v | decrypt err: %v", myself, err)
 	}
 
-	syphonFilter := cipher.NewCBCEncrypter(block, iv)
-	syphonFilter.CryptBlocks(dst, dst)
-	return dst, nil
+	if hp.spec.SeqNum == 0 {
+		copy(dst, dst[ivSZ:])
+		dst = dst[:len(dst)-ivSZ]
+	}
+
+	givenMAC = dst[len(dst)-hashSZ:]
+	computedMAC, err := macintosh(dst[:len(dst)-hp.csuite.Info().HashSize],
+		uint8(header.ContentType), hp)
+	if !hmac.Equal(givenMAC, computedMAC) {
+		return nil, fmt.Errorf("%v | MAC mismatch", myself)
+	}
+
+	return dst[:len(dst)-hashSZ], nil
 }
 
-func aesCBCDecrypt(dst, src, key, iv []byte) ([]byte, error) {
+func aesCBCEncryptMTE(dst, src []byte, hp *csHelper) ([]byte, error) {
 
-	if cap(dst) < len(src) {
-		fmt.Printf("cap: %v | src: %v\n", cap(dst), len(src))
-		return nil, fmt.Errorf("dstLen does not meet requiredLen: %v vs %v",
-			cap(dst), len(src))
+	var err error
+	var iv []byte
+	var cipherText []byte
+
+	if hp == nil {
+		return nil, fmt.Errorf("cipherspec helper unsetted")
 	}
 
-	dst = dst[:len(src)]
-	block, err := aes.NewCipher(key)
+	myself := systema.MyName()
+	if hp.spec.SPoolBuf == nil {
+		return nil, fmt.Errorf("%v | nil src-poolbuffer", myself)
+	}
+
+	iv, err = GenerateSZRandom(hp.csuite.Info().IVSize)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%v | random gen failed: %v", myself, err)
 	}
 
-	syphonFilter := cipher.NewCBCDecrypter(block, iv)
-	syphonFilter.CryptBlocks(dst, src)
-	if len(dst) == 0 {
-		return nil, fmt.Errorf("cbc decrypt data is empty")
+	paddingLen := 16 - (len(src) % 16)
+	requiredCap := tlssl.TLS_HEADER_SIZE + hp.csuite.Info().IVSize + len(src) +
+		paddingLen + hp.csuite.Info().HashSize
+	if cap(dst) < requiredCap {
+		return nil, fmt.Errorf("%v | cap(dst) < required", myself)
 	}
 
-	paddingLen := int(dst[len(dst)-1])
-	if paddingLen > len(dst) {
-		return nil, fmt.Errorf("cbc decrypt invalid padding len")
+	srcBuff := hp.spec.SPoolBuf.Get()
+	defer hp.spec.SPoolBuf.Put(srcBuff)
+	if cap(srcBuff) < requiredCap-(tlssl.TLS_HEADER_SIZE+paddingLen) {
+		return nil, fmt.Errorf("cap(src-poolbufer) < required")
 	}
 
-	return dst[:len(dst)-(paddingLen)-1], nil
-}
+	header := &tlssl.TLSHeader{
+		ContentType: tlssl.ContentTypeType(hp.contentType),
+		Version:     tlssl.TLS_VERSION1_2,
+		Len:         requiredCap - tlssl.TLS_HEADER_SIZE,
+	}
 
-func GenerateSZRandom(sz int) ([]byte, error) {
-
-	iv := make([]byte, sz)
-	_, err := rand.Read(iv)
+	computedMAC, err := macintosh(src, uint8(header.ContentType), hp)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%v | %v", myself, err)
 	}
 
-	return iv, nil
+	dst = append(dst, tlssl.TLSHeadPacket(header)...)
+	if hp.spec.SeqNum == 0 {
+		srcBuff = append(srcBuff, iv...)
+		srcBuff = append(srcBuff, src...)
+		srcBuff = append(srcBuff, computedMAC...)
+		iv = hp.spec.IV
+	} else {
+		srcBuff = append(srcBuff, src...)
+		srcBuff = append(srcBuff, computedMAC...)
+		dst = append(dst, iv...)
+	}
+
+	cipherText, err = aesCBCEncrypt(dst[len(dst):], srcBuff, hp.spec.Key, iv)
+	if err != nil {
+		return nil, fmt.Errorf("%v | %v", myself, err)
+	}
+
+	return dst[:len(dst)+len(cipherText)], nil
 }

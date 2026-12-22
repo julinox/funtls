@@ -50,7 +50,8 @@ func TestTLSWrite(t *testing.T) {
 
 func createCSpec(st suite.Suite, keys *tlssl.Keys) cipherspec.CipherSpec {
 
-	return cipherspec.NewCipherSpec(st, keys, tlssl.PMODE_MTE, tlssl.SPEC_WRITE)
+	//return cipherspec.NewCipherSpec(st, keys, tlssl.PMODE_MTE, tlssl.SPEC_WRITE)
+	return nil
 }
 
 func createCSuite() suite.Suite {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	pki "github.com/julinox/funtls/tlssl/certpki"
+	"github.com/julinox/funtls/tlssl/ftbuffer"
 	"github.com/julinox/funtls/tlssl/names"
 )
 
@@ -33,6 +34,7 @@ type Spec struct {
 	IV         []byte
 	SeqNum     uint64
 	AAEAD      *AncAEAD
+	SPoolBuf   *ftbuffer.PoolBuff
 }
 
 type SuiteInfo struct {

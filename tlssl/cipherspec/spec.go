@@ -113,11 +113,11 @@ func NewCipherSpec(cs suite.Suite, cfg *CipherSpecCfg) (CipherSpec, error) {
 		if err != nil {
 			return nil, err
 		}
+	} else {
+		newSpec.srcPoolBuff = ftbuffer.NewPoolBuff(tlssl.MALLOCBUFF,
+			tlssl.SpecName[newSpec.rw])
 	}
 
-	// si no es AEAD?
-	//newSpec.srcPoolBuff = ftbuffer.NewPoolBuff(tlssl.MALLOCBUFF,
-	//tlssl.SpecName[id])
 	return &newSpec, nil
 }
 
@@ -169,6 +169,7 @@ func (x *xSpec) setSTSpec() *suite.Spec {
 	newStSpec.IV = x.keys.IV
 	newStSpec.SeqNum = x.seqNum
 	newStSpec.AAEAD = x.aeadANC
+	newStSpec.SPoolBuf = x.srcPoolBuff
 	return &newStSpec
 }
 

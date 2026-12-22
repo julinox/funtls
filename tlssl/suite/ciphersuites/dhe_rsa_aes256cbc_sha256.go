@@ -82,11 +82,14 @@ func (x *x006B) ProtectRec(d, s []byte, c uint8, p *stt.Spec) ([]byte, error) {
 		contentType: c,
 	}
 
-	if p.ProtecMode == tlssl.PMODE_ETM {
+	switch p.ProtecMode {
+	case tlssl.PMODE_ETM:
 		return aesCBCEncryptETM(d, s, helper)
+	case tlssl.PMODE_MTE:
+		return aesCBCEncryptMTE(d, s, helper)
 	}
 
-	return nil, fmt.Errorf("Protect WIP: %v", x.Name())
+	return nil, fmt.Errorf("unknow protec mode: %v", x.Name())
 }
 
 func (x *x006B) UnprotectRec(dst, src []byte, sp *stt.Spec) ([]byte, error) {
@@ -96,11 +99,14 @@ func (x *x006B) UnprotectRec(dst, src []byte, sp *stt.Spec) ([]byte, error) {
 		spec:   sp,
 	}
 
-	if sp.ProtecMode == tlssl.PMODE_ETM {
+	switch sp.ProtecMode {
+	case tlssl.PMODE_ETM:
 		return aesCBCDecryptETM(dst, src, helper)
+	case tlssl.PMODE_MTE:
+		return aesCBCDecryptMTE(dst, src, helper)
 	}
 
-	return nil, fmt.Errorf("FALTA CBC-MTE: %v", x.Name())
+	return nil, fmt.Errorf("unknow protec mode: %v", x.Name())
 }
 
 func (x *x006B) NewCipherAEAD(key []byte, seed bool) (*stt.AncAEAD, error) {
