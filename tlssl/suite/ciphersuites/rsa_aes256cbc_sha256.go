@@ -14,7 +14,7 @@ import (
 
 type x003D struct {
 	*stt.SuiteEnv
-	relatedCerts [][]byte
+	//relatedCerts [][]byte
 }
 
 func RsaAes256CbcSha256(env *stt.SuiteEnv) (stt.Suite, error) {
@@ -32,18 +32,18 @@ func RsaAes256CbcSha256(env *stt.SuiteEnv) (stt.Suite, error) {
 		return nil, fmt.Errorf("no cert fingerprints found")
 	}
 
-	newSuite.relatedCerts = make([][]byte, 0)
+	newSuite.RelatedCerts = make([][]byte, 0)
 	for _, fp := range fingerprints {
 		chain := env.Pki.Get(fp)
 		if len(chain) == 0 || !rsaCertCheck(chain[0]) {
 			continue
 		}
 
-		newSuite.relatedCerts = append(newSuite.relatedCerts, fp)
+		newSuite.RelatedCerts = append(newSuite.RelatedCerts, fp)
 		cNames = append(cNames, chain[0].Subject.CommonName)
 	}
 
-	if len(newSuite.relatedCerts) == 0 {
+	if len(newSuite.RelatedCerts) == 0 {
 		return nil, fmt.Errorf("no cert match")
 	}
 
@@ -132,7 +132,7 @@ func (x *x003D) CertMe(ct *stt.CertCriteria) *stt.CertSelection {
 		return nil
 	}
 
-	for _, fp := range x.relatedCerts {
+	for _, fp := range x.RelatedCerts {
 		chain := x.Pki.Get(fp)
 		if len(chain) <= 0 {
 			continue
@@ -158,56 +158,3 @@ func (x *x003D) CertMe(ct *stt.CertCriteria) *stt.CertSelection {
 
 	return &selecto
 }
-
-/*
-
-// Cipher and MAC
-func (x *x003D) Cipher(dst, src []byte, sk *stt.SeshKeys) ([]byte, error) {
-
-	var err error
-
-	err = x.basicCheck(sk)
-	if err != nil {
-		return nil, err
-	}
-
-	return aesCBCEncrypt(dst, src, sk.Key, sk.IV)
-}
-
-func (x *x003D) CipherNot(dst, src []byte, sk *stt.SeshKeys) ([]byte, error) {
-
-	if err := x.basicCheck(sk); err != nil {
-		return nil, err
-	}
-
-	return aesCBCDecrypt(dst, src, sk.Key, sk.IV)
-}
-
-func (x *x003D) HashMe(data []byte) ([]byte, error) {
-
-	if len(data) == 0 {
-		return nil, fmt.Errorf("nil/empty data")
-	}
-
-	hasher := sha256.New()
-	hasher.Write(data)
-	return hasher.Sum(nil), nil
-}
-
-func (x *x003D) basicCheck(sk *stt.SeshKeys) error {
-
-	if sk == nil {
-		return fmt.Errorf("nil SeshKeys(%v)", x.Name())
-	}
-
-	if len(sk.Key) != x.Info().KeySize {
-		return fmt.Errorf("invalid key size(%v)", x.Name())
-	}
-
-	if len(sk.IV) != x.Info().IVSize {
-		return fmt.Errorf("invalid IV size(%v)", x.Name())
-	}
-
-	return nil
-}
-*/

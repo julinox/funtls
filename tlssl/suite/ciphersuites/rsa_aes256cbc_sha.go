@@ -7,16 +7,16 @@ import (
 	"crypto/x509"
 	"fmt"
 
+	"github.com/julinox/funtls/tlssl"
 	"github.com/julinox/funtls/tlssl/names"
-	"github.com/julinox/funtls/tlssl/suite"
+	stt "github.com/julinox/funtls/tlssl/suite"
 )
 
 type x0035 struct {
-	*suite.SuiteEnv
-	relatedCerts [][]byte
+	*stt.SuiteEnv
 }
 
-func RsaAes256CbcSha(env *suite.SuiteEnv) (suite.Suite, error) {
+func RsaAes256CbcSha(env *stt.SuiteEnv) (stt.Suite, error) {
 
 	var cNames []string
 	var newSuite x0035
@@ -31,22 +31,21 @@ func RsaAes256CbcSha(env *suite.SuiteEnv) (suite.Suite, error) {
 		return nil, fmt.Errorf("no cert fingerprints found")
 	}
 
-	newSuite.relatedCerts = make([][]byte, 0)
+	newSuite.RelatedCerts = make([][]byte, 0)
 	for _, fp := range fingerprints {
 		chain := env.Pki.Get(fp)
 		if len(chain) == 0 || !rsaCertCheck(chain[0]) {
 			continue
 		}
 
-		newSuite.relatedCerts = append(newSuite.relatedCerts, fp)
+		newSuite.RelatedCerts = append(newSuite.RelatedCerts, fp)
 		cNames = append(cNames, chain[0].Subject.CommonName)
 	}
 
-	if len(newSuite.relatedCerts) == 0 {
+	if len(newSuite.RelatedCerts) == 0 {
 		return nil, fmt.Errorf("no cert match")
 	}
 
-	fmt.Println("REGISTRA???")
 	return &newSuite, nil
 }
 
@@ -55,12 +54,12 @@ func (x *x0035) ID() uint16 {
 }
 
 func (x *x0035) Name() string {
-	return suite.CipherSuiteNames[x.ID()]
+	return stt.CipherSuiteNames[x.ID()]
 }
 
-func (x *x0035) Info() *suite.SuiteInfo {
+func (x *x0035) Info() *stt.SuiteInfo {
 
-	return &suite.SuiteInfo{
+	return &stt.SuiteInfo{
 		Mac:         names.MAC_HMAC,
 		CipherMode:  names.CMODE_CBC,
 		Hash:        names.HASH_SHA1,
@@ -74,39 +73,43 @@ func (x *x0035) Info() *suite.SuiteInfo {
 	}
 }
 
-func (x *x0035) UnprotectRec(dst, src []byte, sp *suite.Spec) ([]byte, error) {
+func (x *x0035) ProtectRec(d, s []byte, c uint8, p *stt.Spec) ([]byte, error) {
 
-	return nil, fmt.Errorf("Unprotect WIP: %v", x.Name())
+	helper := &csHelper{
+		csuite:      x,
+		spec:        p,
+		contentType: c,
+	}
+
+	switch p.ProtecMode {
+	case tlssl.PMODE_ETM:
+		return aesCBCEncryptETM(d, s, helper)
+	case tlssl.PMODE_MTE:
+		return aesCBCEncryptMTE(d, s, helper)
+	}
+
+	return nil, fmt.Errorf("unknow protec mode: %v", x.Name())
 }
 
-func (x *x0035) ProtectRec(dst, src []byte, ct uint8, cs *suite.Spec) ([]byte, error) {
+func (x *x0035) UnprotectRec(dst, src []byte, sp *stt.Spec) ([]byte, error) {
 
-	return nil, fmt.Errorf("Protect WIP: %v", x.Name())
+	helper := &csHelper{
+		csuite: x,
+		spec:   sp,
+	}
+
+	switch sp.ProtecMode {
+	case tlssl.PMODE_ETM:
+		return aesCBCDecryptETM(dst, src, helper)
+	case tlssl.PMODE_MTE:
+		return aesCBCDecryptMTE(dst, src, helper)
+	}
+
+	return nil, fmt.Errorf("unknow protec mode: %v", x.Name())
 }
 
-func (x *x0035) NewCipherAEAD(key []byte, seed bool) (*suite.AncAEAD, error) {
+func (x *x0035) NewCipherAEAD(key []byte, seed bool) (*stt.AncAEAD, error) {
 	return nil, fmt.Errorf("Suite '%v' is not AEAD", x.Name())
-}
-
-func (x *x0035) Cipher(dst []byte, src []byte, sk *suite.SeshKeys) ([]byte, error) {
-
-	var err error
-
-	err = x.basicCheck(sk)
-	if err != nil {
-		return nil, err
-	}
-
-	return aesCBCEncrypt(dst, src, sk.Key, sk.IV)
-}
-
-func (x *x0035) CipherNot(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
-
-	if err := x.basicCheck(sk); err != nil {
-		return nil, err
-	}
-
-	return aesCBCDecrypt(dst, src, sk.Key, sk.IV)
 }
 
 func (x *x0035) MacMe(data, hashKey []byte) ([]byte, error) {
@@ -120,26 +123,15 @@ func (x *x0035) MacMe(data, hashKey []byte) ([]byte, error) {
 	return hmacHash.Sum(nil), nil
 }
 
-func (x *x0035) HashMe(data []byte) ([]byte, error) {
+func (x *x0035) CertMe(ct *stt.CertCriteria) *stt.CertSelection {
 
-	if len(data) == 0 {
-		return nil, fmt.Errorf("nil/empty data(%v)", x.Name())
-	}
-
-	hash := sha1.New()
-	hash.Write(data)
-	return hash.Sum(nil), nil
-}
-
-func (x *x0035) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
-
-	var selecto suite.CertSelection
+	var selecto stt.CertSelection
 
 	if ct == nil {
 		return nil
 	}
 
-	for _, fp := range x.relatedCerts {
+	for _, fp := range x.RelatedCerts {
 		chain := x.Pki.Get(fp)
 		if len(chain) <= 0 {
 			continue
@@ -164,22 +156,4 @@ func (x *x0035) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
 	}
 
 	return &selecto
-}
-
-func (x *x0035) basicCheck(sk *suite.SeshKeys) error {
-
-	if sk == nil {
-		return fmt.Errorf("nil SeshKeys(%v)", x.Name())
-	}
-
-	if len(sk.Key) != x.Info().KeySize {
-		return fmt.Errorf("invalid key size(%v)", x.Name())
-	}
-
-	//if len(cc.IV) != aes.BlockSize {
-	if len(sk.IV) != x.Info().IVSize {
-		return fmt.Errorf("invalid IV size(%v)", x.Name())
-	}
-
-	return nil
 }
