@@ -179,7 +179,8 @@ func (x *xFinished) handshakeMessagesOrder() []byte {
 		}
 
 		hashMe = append(hashMe, aux[tlssl.TLS_HEADER_SIZE:]...)
-		x.tCtx.Lg.Tracef("Added HSMSG (%v): %x", HandshakeName(m), aux[tlssl.TLS_HEADER_SIZE:])
+		x.tCtx.Lg.Tracef("Added HSMSG (%v): %x", HandshakeName(m),
+			aux[tlssl.TLS_HEADER_SIZE:])
 	}
 
 	return hashMe

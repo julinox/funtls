@@ -200,7 +200,7 @@ func aesCBCEncryptMTE(dst, src []byte, hp *csHelper) ([]byte, error) {
 		return nil, fmt.Errorf("%v | random gen failed: %v", myself, err)
 	}
 
-	paddingLen := 16 - (len(src) % 16)
+	paddingLen := 16 - ((len(src) + hp.csuite.Info().HashSize) % 16)
 	requiredCap := tlssl.TLS_HEADER_SIZE + hp.csuite.Info().IVSize + len(src) +
 		paddingLen + hp.csuite.Info().HashSize
 	if cap(dst) < requiredCap {
