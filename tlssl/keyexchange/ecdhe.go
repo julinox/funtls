@@ -1,5 +1,13 @@
 package keyexchange
 
+import (
+	"crypto/ecdh"
+	"crypto/rand"
+	"fmt"
+
+	"github.com/julinox/funtls/tlssl/names"
+)
+
 /*
 ECDHE:
 Montgomery (RFC 7748)
@@ -14,4 +22,52 @@ NIST P-curves (RFC 4492/8422)
 
 Koblitz
 - secp256k1 — 0x0016 (22) (legacy; casi nunca en TLS)
+
+Golan supported:
+- ecdh.P256()
+- ecdh.P384()
+- ecdh.P521()
+- ecdh.X25519()
 */
+
+type xECDHE struct {
+	group uint16
+	pkey  *ecdh.PrivateKey
+}
+
+func ECDHEphemeral(group uint16) (KeyExchange, error) {
+
+	var newKE xECDHE
+	var curva ecdh.Curve
+
+	switch group {
+	case names.SECP256R1:
+		curva = ecdh.P256()
+
+	default:
+		return nil, fmt.Errorf("unsupported ECDH group")
+	}
+
+	priv, err := curva.GenerateKey(rand.Reader)
+	if err != nil {
+		return nil, err
+	}
+
+	newKE.group = group
+	newKE.pkey = priv
+	return &newKE, nil
+}
+
+func (x *xECDHE) Public() []byte {
+	return x.pkey.PublicKey().Bytes()
+}
+
+func (x *xECDHE) Params() []byte {
+
+	return nil
+}
+
+func (x *xECDHE) SharedSecret([]byte) ([]byte, error) {
+
+	return nil, nil
+}
