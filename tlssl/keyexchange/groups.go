@@ -53,10 +53,10 @@ var SupportedDHGroups = map[uint16]FFDHEGroup{
 }
 
 var SupportedECDHGroups = map[uint16]bool{
-	names.SECP256R1: true,
+	//names.SECP256R1: true,
 	//names.SECP384R1: true,
 	//names.SECP521R1: true,
-	//names.X25519:    true,
+	names.X25519: true,
 }
 
 // --

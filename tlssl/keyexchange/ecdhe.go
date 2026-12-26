@@ -49,6 +49,15 @@ func ECDHEphemeral(group uint16) (KeyExchange, error) {
 	case names.SECP256R1:
 		curva = ecdh.P256()
 
+	case names.SECP384R1:
+		curva = ecdh.P384()
+
+	case names.SECP521R1:
+		curva = ecdh.P521()
+
+	case names.X25519:
+		curva = ecdh.X25519()
+
 	default:
 		return nil, fmt.Errorf("unsupported ECDH group")
 	}
