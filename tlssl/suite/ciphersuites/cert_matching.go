@@ -264,6 +264,9 @@ func selectSG(sg []uint16, kexType int) uint16 {
 		case names.KX_DHE:
 			return kex.SG_DEFAULT_DHE_GROUP
 
+		case names.KX_ECDHE:
+			return kex.SG_DEFAULT_ECDHE_GROUP
+
 		default:
 			return 0
 		}
@@ -273,6 +276,11 @@ func selectSG(sg []uint16, kexType int) uint16 {
 		switch kexType {
 		case names.KX_DHE:
 			if kex.SupportedDHGroups[valG].Enable {
+				return valG
+			}
+
+		case names.KX_ECDHE:
+			if kex.SupportedECDHGroups[valG] {
 				return valG
 			}
 
@@ -303,24 +311,3 @@ func selectSA(sa []uint16, suiteAuth int, saSupport map[uint16]bool) uint16 {
 
 	return 0
 }
-
-/*
-func printCertNameType(relatedcerts []*csrCert) string {
-
-	var str string
-
-	sz := len(relatedcerts)
-	if sz == 0 {
-		return ""
-	}
-
-	for i := 0; i < sz; i++ {
-		str += relatedcerts[i].name
-		if i < sz-1 {
-			str += ","
-		}
-	}
-
-	return str
-}
-*/

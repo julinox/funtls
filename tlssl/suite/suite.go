@@ -74,16 +74,11 @@ type Suite interface {
 	ID() uint16
 	Name() string
 	Info() *SuiteInfo
-	//HashMe([]byte) ([]byte, error)
-	MacMe([]byte, []byte) ([]byte, error)
 	CertMe(*CertCriteria) *CertSelection
-	//Cipher([]byte, []byte, *SeshKeys) ([]byte, error)
-	//CipherNot([]byte, []byte, *SeshKeys) ([]byte, error)
-
-	// La revolucion
+	MacMe([]byte, []byte) ([]byte, error)
 	NewCipherAEAD([]byte, bool) (*AncAEAD, error)
-	ProtectRec([]byte, []byte, uint8, *Spec) ([]byte, error)
 	UnprotectRec([]byte, []byte, *Spec) ([]byte, error)
+	ProtectRec([]byte, []byte, uint8, *Spec) ([]byte, error)
 }
 
 func (sc *SeshKeys) Print() string {

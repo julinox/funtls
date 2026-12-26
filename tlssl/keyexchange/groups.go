@@ -12,6 +12,9 @@ type FFDHEGroup struct {
 }
 
 var SG_DEFAULT_DHE_GROUP uint16 = names.FFDHE2048
+var SG_DEFAULT_ECDHE_GROUP uint16 = names.SECP256R1
+
+// -
 var SupportedDHGroups = map[uint16]FFDHEGroup{
 	names.FFDHE2048: {
 		Enable: true,
@@ -49,6 +52,14 @@ var SupportedDHGroups = map[uint16]FFDHEGroup{
 	},
 }
 
+var SupportedECDHGroups = map[uint16]bool{
+	names.SECP256R1: true,
+	//names.SECP384R1: true,
+	//names.SECP521R1: true,
+	//names.X25519:    true,
+}
+
+// --
 var FFDHE_G = []byte{0x02}
 var FFDHE2048_P = []byte{
 	0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,

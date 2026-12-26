@@ -113,7 +113,7 @@ var SupportedGroups = map[uint16]string{
 	SECP384R1: "secp384r1",
 	SECP521R1: "secp521r1",
 	X25519:    "x25519",
-	X448:      "x448",
+	//X448:      "x448",
 	FFDHE2048: "ffdhe2048",
 	FFDHE3072: "ffdhe3072",
 	FFDHE4096: "ffdhe4096",

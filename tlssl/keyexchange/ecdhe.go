@@ -3,6 +3,7 @@ package keyexchange
 import (
 	"crypto/ecdh"
 	"crypto/rand"
+	"encoding/binary"
 	"fmt"
 
 	"github.com/julinox/funtls/tlssl/names"
@@ -29,6 +30,10 @@ Golan supported:
 - ecdh.P521()
 - ecdh.X25519()
 */
+
+// named curve (1B) + curve id (2B) + pubkey_len (1B)
+var _OffsetECLen = 4
+var _NamedCurve = 0x03
 
 type xECDHE struct {
 	group uint16
@@ -62,12 +67,25 @@ func (x *xECDHE) Public() []byte {
 	return x.pkey.PublicKey().Bytes()
 }
 
+// Format: named_curve (1B) | curve_id (2B) | pubkey_len (1B) | pubkey
 func (x *xECDHE) Params() []byte {
 
-	return nil
+	var pms []byte
+
+	pms = append(pms, byte(_NamedCurve))
+	pms = binary.BigEndian.AppendUint16(pms, x.group)
+	pms = append(pms, 0x00)
+	pms = append(pms, x.Public()...)
+	pms[_OffsetECLen-1] = byte(len(pms) - _OffsetECLen)
+	return pms
 }
 
-func (x *xECDHE) SharedSecret([]byte) ([]byte, error) {
+func (x *xECDHE) SharedSecret(pubkey []byte) ([]byte, error) {
 
-	return nil, nil
+	peer, err := x.pkey.Curve().NewPublicKey(pubkey)
+	if err != nil {
+		return nil, fmt.Errorf("invalid peer pubkey '%v'", err)
+	}
+
+	return x.pkey.ECDH(peer)
 }

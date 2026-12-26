@@ -157,39 +157,35 @@ func (x *xClientKeyExchange) pmsDHE(buff []byte) ([]byte, error) {
 		return nil, fmt.Errorf("DHE shared secret err '%v'", err)
 	}
 
-	//fmt.Printf("PMS? %x\n", pms)
 	return pms, nil
-	return nil, fmt.Errorf("key exchange DHE not implemented yet")
 }
 
 func (x *xClientKeyExchange) pmsECDHE(buff []byte) ([]byte, error) {
 
-	/*
-		pmsLen := buff[0]
-		if int(pmsLen) != len(buff[1:]) {
-			return nil, fmt.Errorf("PreMasterSecreto len unmatched")
-		}
+	if x.tCtx.OptClientAuth {
+		return nil, fmt.Errorf("client certificate not implemented...yet?")
+	}
 
-		kxPms := x.ctx.GetSkeParams()
-		if kxPms == nil {
-			return nil, fmt.Errorf("nil ske parameters from ctx")
-		}
+	if len(buff) < 2 {
+		return nil, fmt.Errorf("ECDHE client-params invalid sz")
+	}
 
-		// pubkey len is 1 byte for ECDHE
-		pubRemote, err := kxPms.CurveParams.Curva.NewPublicKey(buff[1:])
-		if err != nil {
-			return nil, err
-		}
+	pubSz := buff[0]
+	keyEx := x.ctx.GetKeyExchange()
+	if keyEx == nil {
+		return nil, fmt.Errorf("ECDHE could not fetch key-exchange interface")
+	}
 
-		pms, err := kxPms.CurveParams.Private.ECDH(pubRemote)
-		if err != nil {
-			return nil, err
-		}
+	if len(buff[1:]) != int(pubSz) {
+		return nil, fmt.Errorf("ECDHE pubkey len mismatch")
+	}
 
-		return pms, nil
-	*/
+	pms, err := keyEx.SharedSecret(buff[1:])
+	if err != nil {
+		return nil, fmt.Errorf("ECDHE shared secret err '%v'", err)
+	}
 
-	return nil, fmt.Errorf("key exchange ECDHE not implemented yet")
+	return pms, nil
 }
 
 func decodeRSA(data []byte, key crypto.PrivateKey) ([]byte, error) {

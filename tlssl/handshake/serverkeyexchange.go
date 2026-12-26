@@ -55,6 +55,9 @@ func (x *xServerKeyExchange) Handle() error {
 	case names.KX_DHE:
 		keyEx, err = kex.DHEphemeral(x.ctx.GetGroup())
 
+	case names.KX_ECDHE:
+		keyEx, err = kex.ECDHEphemeral(x.ctx.GetGroup())
+
 	default:
 		return fmt.Errorf("%v: invalidad key exchange method", x.Name())
 	}

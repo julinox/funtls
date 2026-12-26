@@ -18,8 +18,8 @@ type x006B struct {
 
 func DheRsaAes256CbcSha256(env *stt.SuiteEnv) (stt.Suite, error) {
 
-	var cNames []string
 	var newSuite x006B
+	var cNames []string
 
 	if env == nil || env.Pki == nil {
 		return nil, fmt.Errorf("nil env/pki")
@@ -71,57 +71,6 @@ func (x *x006B) Info() *stt.SuiteInfo {
 		Auth:        names.SIG_RSA,
 		KeyExchange: names.KX_DHE,
 	}
-}
-
-// params: dst, src, content-type, spec
-func (x *x006B) ProtectRec(d, s []byte, c uint8, p *stt.Spec) ([]byte, error) {
-
-	helper := &csHelper{
-		csuite:      x,
-		spec:        p,
-		contentType: c,
-	}
-
-	switch p.ProtecMode {
-	case tlssl.PMODE_ETM:
-		return aesCBCEncryptETM(d, s, helper)
-	case tlssl.PMODE_MTE:
-		return aesCBCEncryptMTE(d, s, helper)
-	}
-
-	return nil, fmt.Errorf("unknow protec mode: %v", x.Name())
-}
-
-func (x *x006B) UnprotectRec(dst, src []byte, sp *stt.Spec) ([]byte, error) {
-
-	helper := &csHelper{
-		csuite: x,
-		spec:   sp,
-	}
-
-	switch sp.ProtecMode {
-	case tlssl.PMODE_ETM:
-		return aesCBCDecryptETM(dst, src, helper)
-	case tlssl.PMODE_MTE:
-		return aesCBCDecryptMTE(dst, src, helper)
-	}
-
-	return nil, fmt.Errorf("unknow protec mode: %v", x.Name())
-}
-
-func (x *x006B) NewCipherAEAD(key []byte, seed bool) (*stt.AncAEAD, error) {
-	return nil, fmt.Errorf("Suite '%v' is not AEAD", x.Name())
-}
-
-func (x *x006B) MacMe(data, hashKey []byte) ([]byte, error) {
-
-	if len(hashKey) != x.Info().KeySizeHMAC {
-		return nil, fmt.Errorf("invalid hash key size (%v)", x.Name())
-	}
-
-	hmacHash := hmac.New(sha256.New, hashKey)
-	hmacHash.Write(data)
-	return hmacHash.Sum(nil), nil
 }
 
 func (x *x006B) CertMe(ct *stt.CertCriteria) *stt.CertSelection {
@@ -176,4 +125,55 @@ func (x *x006B) CertMe(ct *stt.CertCriteria) *stt.CertSelection {
 	}
 
 	return &selecto
+}
+
+func (x *x006B) MacMe(data, hashKey []byte) ([]byte, error) {
+
+	if len(hashKey) != x.Info().KeySizeHMAC {
+		return nil, fmt.Errorf("invalid hash key size (%v)", x.Name())
+	}
+
+	hmacHash := hmac.New(sha256.New, hashKey)
+	hmacHash.Write(data)
+	return hmacHash.Sum(nil), nil
+}
+
+func (x *x006B) NewCipherAEAD(key []byte, seed bool) (*stt.AncAEAD, error) {
+	return nil, fmt.Errorf("Suite '%v' is not AEAD", x.Name())
+}
+
+func (x *x006B) UnprotectRec(dst, src []byte, sp *stt.Spec) ([]byte, error) {
+
+	helper := &csHelper{
+		csuite: x,
+		spec:   sp,
+	}
+
+	switch sp.ProtecMode {
+	case tlssl.PMODE_ETM:
+		return aesCBCDecryptETM(dst, src, helper)
+	case tlssl.PMODE_MTE:
+		return aesCBCDecryptMTE(dst, src, helper)
+	}
+
+	return nil, fmt.Errorf("unknow protec mode: %v", x.Name())
+}
+
+// params: dst, src, content-type, spec
+func (x *x006B) ProtectRec(d, s []byte, c uint8, p *stt.Spec) ([]byte, error) {
+
+	helper := &csHelper{
+		csuite:      x,
+		spec:        p,
+		contentType: c,
+	}
+
+	switch p.ProtecMode {
+	case tlssl.PMODE_ETM:
+		return aesCBCEncryptETM(d, s, helper)
+	case tlssl.PMODE_MTE:
+		return aesCBCEncryptMTE(d, s, helper)
+	}
+
+	return nil, fmt.Errorf("unknow protec mode: %v", x.Name())
 }
