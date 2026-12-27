@@ -4,7 +4,6 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/sha256"
-	"crypto/x509"
 	"fmt"
 
 	"github.com/julinox/funtls/tlssl/names"
@@ -13,6 +12,7 @@ import (
 
 type x009E struct {
 	*stt.SuiteEnv
+	relatedCerts [][]byte
 }
 
 func DheRsaAes128GcmSha256(env *stt.SuiteEnv) (stt.Suite, error) {
@@ -30,18 +30,18 @@ func DheRsaAes128GcmSha256(env *stt.SuiteEnv) (stt.Suite, error) {
 		return nil, fmt.Errorf("no cert fingerprints found")
 	}
 
-	newSuite.RelatedCerts = make([][]byte, 0)
+	newSuite.relatedCerts = make([][]byte, 0)
 	for _, fp := range fingerprints {
 		chain := env.Pki.Get(fp)
 		if len(chain) == 0 || !rsaCertSignCheck(chain[0]) {
 			continue
 		}
 
-		newSuite.RelatedCerts = append(newSuite.RelatedCerts, fp)
+		newSuite.relatedCerts = append(newSuite.relatedCerts, fp)
 		cNames = append(cNames, chain[0].Subject.CommonName)
 	}
 
-	if len(newSuite.RelatedCerts) == 0 {
+	if len(newSuite.relatedCerts) == 0 {
 		return nil, fmt.Errorf("no cert match")
 	}
 
@@ -80,28 +80,13 @@ func (x *x009E) CertMe(ct *stt.CertCriteria) *stt.CertSelection {
 		return nil
 	}
 
-	for _, fp := range x.RelatedCerts {
-		chain := x.Pki.Get(fp)
-		saSupport := x.Pki.GetSaSupport(fp)
-		if len(chain) <= 0 {
-			continue
-		}
-
-		if !checkEKU(chain[0].ExtKeyUsage, x509.ExtKeyUsageAny) &&
-			!checkEKU(chain[0].ExtKeyUsage, x509.ExtKeyUsageServerAuth) {
-			continue
-		}
-
-		if !matchSniSan(ct.Sni, chain[0].DNSNames,
-			chain[0].Subject.CommonName) {
-			continue
-		}
-
-		if err := validateChainSignatures(chain, ct.SA); err != nil {
+	for _, fp := range x.relatedCerts {
+		if !cm1(ct, x.Pki.Get(fp)) {
 			continue
 		}
 
 		// Select SG
+		saSupport := x.Pki.GetSaSupport(fp)
 		auxSG := selectSG(ct.SG, x.Info().KeyExchange)
 		if auxSG == 0 {
 			continue
@@ -127,7 +112,7 @@ func (x *x009E) CertMe(ct *stt.CertCriteria) *stt.CertSelection {
 }
 
 func (x *x009E) MacMe(data, hashKey []byte) ([]byte, error) {
-	return nil, fmt.Errorf("Suite '%v' has AEAD PMode", x.Name())
+	return nil, fmt.Errorf("Suite '%v' has AEAD protec-mode", x.Name())
 }
 
 func (x *x009E) NewCipherAEAD(key []byte, seed bool) (*stt.AncAEAD, error) {

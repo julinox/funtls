@@ -94,6 +94,9 @@ func (x *xServerKeyExchange) Handle() error {
 
 func (x *xServerKeyExchange) signature(kxParams []byte) ([]byte, error) {
 
+	var err error
+	var digest []byte
+
 	signer := x.tCtx.CertPKI.GetSigner(x.ctx.GetCertFingerprint())
 	if signer == nil {
 		return nil, fmt.Errorf("nil certificate signer")
@@ -101,17 +104,21 @@ func (x *xServerKeyExchange) signature(kxParams []byte) ([]byte, error) {
 
 	sa := x.ctx.GetSignatureAlgorithm()
 	hashFn := kex.HashFN(sa)
-	digest, err := x.hash(kxParams, hashFn)
+	switch sa {
+	case names.ED25519, names.ED448:
+		digest = append(digest, x.ctx.GetBuffer(CLIENTRANDOM)...)
+		digest = append(digest, x.ctx.GetBuffer(SERVERRANDOM)...)
+		digest = append(digest, kxParams...)
+
+	default:
+		digest, err = x.hash(kxParams, hashFn)
+	}
+
 	if err != nil {
-		return nil, fmt.Errorf("signature failed '%v'", err)
+		return nil, fmt.Errorf("signature hashing failed '%v'", err)
 	}
 
-	opts := signOpts(sa, hashFn)
-	if opts == nil {
-		return nil, fmt.Errorf("signature failed nil sign options")
-	}
-
-	signed, err := signer.Sign(rand.Reader, digest, opts)
+	signed, err := signer.Sign(rand.Reader, digest, signOpts(sa, hashFn))
 	if err != nil {
 		return nil, fmt.Errorf("signature failed: %v", err)
 	}
@@ -163,7 +170,9 @@ func signOpts(sa uint16, hfn crypto.Hash) crypto.SignerOpts {
 		names.RSA_PKCS1_SHA512,
 		names.ECDSA_SECP256R1_SHA256,
 		names.ECDSA_SECP384R1_SHA384,
-		names.ECDSA_SECP521R1_SHA512:
+		names.ECDSA_SECP521R1_SHA512,
+		names.ED25519,
+		names.ED448:
 		return hfn
 
 	case names.RSA_PSS_RSAE_SHA256,

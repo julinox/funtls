@@ -16,13 +16,15 @@ type ModTLSSuite interface {
 	GetSuite(uint16) css.Suite
 	RegisterSuite(css.Suite) error
 	PrintAll() string
-	SetTax(uint16)
+	// Only makes this suite available by making "IsSupported" method
+	// to return false on everything but the forced suite
+	Force(uint16)
 }
 
 type xModTLSSuite struct {
+	tax       uint16
 	lg        *logrus.Logger
 	supported map[uint16]css.Suite
-	tax       uint16
 }
 
 func NewModTLSSuite(lg *logrus.Logger) (ModTLSSuite, error) {
@@ -91,7 +93,7 @@ func (x *xModTLSSuite) RegisterSuite(cs css.Suite) error {
 
 // Tax means imposition so in this context
 // it means that only the suite with this ID will be used
-func (x *xModTLSSuite) SetTax(tax uint16) {
+func (x *xModTLSSuite) Force(tax uint16) {
 
 	if x.IsSupported(tax) == false {
 		x.lg.Warnf("Suite (TAX) '%v' unsupported", css.CipherSuiteNames[tax])

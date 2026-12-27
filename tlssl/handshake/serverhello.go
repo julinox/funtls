@@ -74,6 +74,12 @@ func (x *xServerHello) Handle() error {
 	}
 
 	for _, csc := range msgHello.CipherSuites {
+		// Discard unsupported suites and also discard supported suites
+		// when a given suite (via 'ModTLSSuite.Force()') is being forced
+		if !x.tCtx.TLSSuite.IsSupported(csc) {
+			continue
+		}
+
 		cst := x.tCtx.TLSSuite.GetSuite(csc)
 		if cst == nil {
 			continue

@@ -48,6 +48,8 @@ func main() {
 				KeyPath:   "/home/developer/certs/ed448/key.pem",
 			},*/
 		},
+		ForceSuite: 0x009E,
+		//DisableETM: true,
 	})
 
 	if err != nil {

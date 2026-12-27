@@ -7,23 +7,10 @@ import (
 	"fmt"
 	"strings"
 
-	cpki "github.com/julinox/funtls/tlssl/certpki"
 	kex "github.com/julinox/funtls/tlssl/keyexchange"
 	"github.com/julinox/funtls/tlssl/names"
+	stt "github.com/julinox/funtls/tlssl/suite"
 )
-
-// CipherSuite related certs
-type csrCert struct {
-	group       uint16
-	fingerPrint []byte
-	name        string
-}
-
-type suiteBaseInfo struct {
-	isClient     bool
-	relatedcerts []*csrCert
-	certPki      cpki.CertPKI
-}
 
 var sigAlgToSchemes = map[x509.SignatureAlgorithm][]uint16{
 	x509.SHA256WithRSA:    {names.RSA_PKCS1_SHA256, names.RSA_PSS_RSAE_SHA256},
@@ -199,8 +186,13 @@ func ecdsaCertSignCheck(cert *x509.Certificate) bool {
 	return true
 }
 
-// Code point?
-func ecdsaCertMatchSG(sg []uint16, cert *x509.Certificate) bool {
+// For TLS 1.2 code-point does not really set ECDSA's curve type.
+// A code-point with ECDSA (e.g ECDSA_SECP256R1_SHA256) only
+// says "i allow ECDSA" but the actual curve must be checked
+// against SG list. So that means that there's no code point for
+// P-384_SHA-256, instead that can be agreed having
+// SECP384R1 in SG with ECDSA_SECP256R1_SHA256 in SA
+func ecdsaCertSignMatchSG(sg []uint16, cert *x509.Certificate) bool {
 
 	var curveID uint16
 
@@ -288,4 +280,27 @@ func selectSA(sa []uint16, suiteAuth int, saSupport map[uint16]bool) uint16 {
 	}
 
 	return 0
+}
+
+func cm1(crit *stt.CertCriteria, chain []*x509.Certificate) bool {
+
+	if len(chain) <= 0 {
+		return false
+	}
+
+	if !checkEKU(chain[0].ExtKeyUsage, x509.ExtKeyUsageAny) &&
+		!checkEKU(chain[0].ExtKeyUsage, x509.ExtKeyUsageServerAuth) {
+		return false
+	}
+
+	if !matchSniSan(crit.Sni, chain[0].DNSNames,
+		chain[0].Subject.CommonName) {
+		return false
+	}
+
+	if err := validateChainSignatures(chain, crit.SA); err != nil {
+		return false
+	}
+
+	return true
 }

@@ -63,9 +63,8 @@ type CertSelection struct {
 }
 
 type SuiteEnv struct {
-	IsClient     bool
-	Pki          pki.CertPKI
-	RelatedCerts [][]byte
+	IsClient bool
+	Pki      pki.CertPKI
 }
 
 type InitSuite func(*SuiteEnv) (Suite, error)

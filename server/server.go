@@ -31,6 +31,9 @@ type FunTLSCfg struct {
 	ListeningPort    string
 	Logger           *logrus.Logger
 	Certos           []*pki.CertPath
+	DisableETM       bool
+	// Only use this cipher suite
+	ForceSuite uint16
 }
 
 type xTLSListener struct {
@@ -71,7 +74,11 @@ func FunTLServe(cfg *FunTLSCfg) (net.Listener, error) {
 		return nil, err
 	}
 
-	fun.tCtx.Exts = initExtensions(fun.tCtx.Lg)
+	if cfg.ForceSuite > 0 {
+		fun.tCtx.TLSSuite.Force(cfg.ForceSuite)
+	}
+
+	fun.tCtx.Exts = initExtensions(cfg.DisableETM, fun.tCtx.Lg)
 	fun.tCtx.OptClientAuth = initClientAuthOpt()
 	auxLport := os.Getenv(_ENV_LISTENING_PORT_)
 	if auxLport != "" {
@@ -129,11 +136,11 @@ func initTLSSuites(pk pki.CertPKI, lg *logrus.Logger) (mx.ModTLSSuite, error) {
 	var err error
 	var tSuite mx.ModTLSSuite
 	var supportedSuites = map[uint16]suite.InitSuite{
-		//0x009E: cst.DheRsaAes128GcmSha256,
-		//0x003D: cst.RsaAes256CbcSha256,
-		//0x0035: cst.RsaAes256CbcSha,
-		//0x006B: cst.DheRsaAes256CbcSha256,
-		//0xC027: cst.EcdheRsaAes128CbcSha256,
+		0x009E: cst.DheRsaAes128GcmSha256,
+		0x003D: cst.RsaAes256CbcSha256,
+		0x0035: cst.RsaAes256CbcSha,
+		0x006B: cst.DheRsaAes256CbcSha256,
+		0xC027: cst.EcdheRsaAes128CbcSha256,
 		0xC02B: cst.EcdheEcdsaAes128GcmSha256,
 	}
 
@@ -167,14 +174,17 @@ func initTLSSuites(pk pki.CertPKI, lg *logrus.Logger) (mx.ModTLSSuite, error) {
 	return tSuite, nil
 }
 
-func initExtensions(lg *logrus.Logger) *ex.Extensions {
+func initExtensions(detm bool, lg *logrus.Logger) *ex.Extensions {
 
 	extns := ex.NewExtensions(lg)
 	extns.Register(ex.NewExtSignAlgo())
 	extns.Register(ex.NewExtSNI())
 	extns.Register(ex.NewExtRenegotiation())
-	//extns.Register(ex.NewExtEncryptThenMac())
 	extns.Register(ex.NewExtSupportedGroups())
+	if !detm {
+		extns.Register(ex.NewExtEncryptThenMac())
+	}
+
 	return extns
 }
 

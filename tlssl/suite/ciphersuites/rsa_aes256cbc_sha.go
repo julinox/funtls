@@ -4,7 +4,6 @@ import (
 	"crypto/aes"
 	"crypto/hmac"
 	"crypto/sha1"
-	"crypto/x509"
 	"fmt"
 
 	"github.com/julinox/funtls/tlssl"
@@ -14,6 +13,7 @@ import (
 
 type x0035 struct {
 	*stt.SuiteEnv
+	relatedCerts [][]byte
 }
 
 func RsaAes256CbcSha(env *stt.SuiteEnv) (stt.Suite, error) {
@@ -31,18 +31,18 @@ func RsaAes256CbcSha(env *stt.SuiteEnv) (stt.Suite, error) {
 		return nil, fmt.Errorf("no cert fingerprints found")
 	}
 
-	newSuite.RelatedCerts = make([][]byte, 0)
+	newSuite.relatedCerts = make([][]byte, 0)
 	for _, fp := range fingerprints {
 		chain := env.Pki.Get(fp)
 		if len(chain) == 0 || !rsaCertCheck(chain[0]) {
 			continue
 		}
 
-		newSuite.RelatedCerts = append(newSuite.RelatedCerts, fp)
+		newSuite.relatedCerts = append(newSuite.relatedCerts, fp)
 		cNames = append(cNames, chain[0].Subject.CommonName)
 	}
 
-	if len(newSuite.RelatedCerts) == 0 {
+	if len(newSuite.relatedCerts) == 0 {
 		return nil, fmt.Errorf("no cert match")
 	}
 
@@ -81,23 +81,9 @@ func (x *x0035) CertMe(ct *stt.CertCriteria) *stt.CertSelection {
 		return nil
 	}
 
-	for _, fp := range x.RelatedCerts {
+	for _, fp := range x.relatedCerts {
 		chain := x.Pki.Get(fp)
-		if len(chain) <= 0 {
-			continue
-		}
-
-		if !checkEKU(chain[0].ExtKeyUsage, x509.ExtKeyUsageAny) &&
-			!checkEKU(chain[0].ExtKeyUsage, x509.ExtKeyUsageServerAuth) {
-			continue
-		}
-
-		if !matchSniSan(ct.Sni, chain[0].DNSNames,
-			chain[0].Subject.CommonName) {
-			continue
-		}
-
-		if err := validateChainSignatures(chain, ct.SA); err != nil {
+		if !cm1(ct, chain) {
 			continue
 		}
 
