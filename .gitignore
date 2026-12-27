@@ -6,4 +6,4 @@ pki*/
 *.pem
 *.py
 cmd/
-tester/*
+tester/
