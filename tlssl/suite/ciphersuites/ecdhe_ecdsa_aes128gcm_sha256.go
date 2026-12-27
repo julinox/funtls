@@ -1,35 +1,50 @@
 package ciphersuites
 
 import (
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/sha256"
+	"crypto/x509"
 	"fmt"
 
 	"github.com/julinox/funtls/tlssl/names"
-	"github.com/julinox/funtls/tlssl/suite"
+	stt "github.com/julinox/funtls/tlssl/suite"
 )
 
 type xC02B struct {
-	info *suiteBaseInfo
+	*stt.SuiteEnv
 }
 
-func EcdheEcdsaAes128GcmSha256(env *suite.SuiteEnv) (suite.Suite, error) {
+func EcdheEcdsaAes128GcmSha256(env *stt.SuiteEnv) (stt.Suite, error) {
 
 	var newSuite xC02B
+	var cNames []string
 
 	if env == nil || env.Pki == nil {
 		return nil, fmt.Errorf("nil env/pki")
 	}
 
-	/*newSuite.info = certPreselect(opts, ecdsaCertCheck)
-	if len(newSuite.info.relatedcerts) == 0 {
-		opts.Lg.Warnf("Suite registered (no certs): %v", newSuite.Name())
-		return nil
-
-	} else {
-		opts.Lg.Infof("Suite registered: %v [%v]", newSuite.Name(),
-			printCertNameType(newSuite.info.relatedcerts))
+	newSuite.SuiteEnv = env
+	fingerprints := env.Pki.GetFingerPrints()
+	if len(fingerprints) <= 0 {
+		return nil, fmt.Errorf("no cert fingerprints found")
 	}
 
-	newSuite.info.certPki = opts.Pki*/
+	newSuite.RelatedCerts = make([][]byte, 0)
+	for _, fp := range fingerprints {
+		chain := env.Pki.Get(fp)
+		if len(chain) == 0 || !ecdsaCertSignCheck(chain[0]) {
+			continue
+		}
+
+		newSuite.RelatedCerts = append(newSuite.RelatedCerts, fp)
+		cNames = append(cNames, chain[0].Subject.CommonName)
+	}
+
+	if len(newSuite.RelatedCerts) == 0 {
+		return nil, fmt.Errorf("no cert match")
+	}
+
 	return &newSuite, nil
 }
 
@@ -38,16 +53,16 @@ func (x *xC02B) ID() uint16 {
 }
 
 func (x *xC02B) Name() string {
-	return suite.CipherSuiteNames[x.ID()]
+	return stt.CipherSuiteNames[x.ID()]
 }
 
-func (x *xC02B) Info() *suite.SuiteInfo {
+func (x *xC02B) Info() *stt.SuiteInfo {
 
-	return &suite.SuiteInfo{
-		Mac:         names.MAC_HMAC,
+	return &stt.SuiteInfo{
+		Mac:         names.MAC_NONE,
 		CipherMode:  names.CMODE_GCM,
 		Hash:        names.HASH_SHA256,
-		HashSize:    32,
+		HashSize:    sha256.Size,
 		Cipher:      names.CIPHER_AES,
 		KeySize:     16,
 		KeySizeHMAC: 0,
@@ -57,97 +72,100 @@ func (x *xC02B) Info() *suite.SuiteInfo {
 	}
 }
 
-func (x *xC02B) UnprotectRec(dst, src []byte, sp *suite.Spec) ([]byte, error) {
+func (x *xC02B) CertMe(ct *stt.CertCriteria) *stt.CertSelection {
 
-	return nil, fmt.Errorf("Unprotect WIP: %v", x.Name())
-}
+	var selecto stt.CertSelection
 
-func (x *xC02B) ProtectRec(dst, src []byte, ct uint8, cs *suite.Spec) ([]byte, error) {
+	for _, fp := range x.RelatedCerts {
+		chain := x.Pki.Get(fp)
+		saSupport := x.Pki.GetSaSupport(fp)
+		if len(chain) <= 0 {
+			continue
+		}
 
-	return nil, fmt.Errorf("Protect WIP: %v", x.Name())
-}
+		if chain[0].PublicKeyAlgorithm == x509.Ed25519 {
+			continue
+		}
 
-func (x *xC02B) NewCipherAEAD(key []byte, seed bool) (*suite.AncAEAD, error) {
-	return nil, fmt.Errorf("Suite '%v' is not AEAD", x.Name())
-}
+		if !checkEKU(chain[0].ExtKeyUsage, x509.ExtKeyUsageAny) &&
+			!checkEKU(chain[0].ExtKeyUsage, x509.ExtKeyUsageServerAuth) {
+			continue
+		}
 
-func (x *xC02B) Cipher(dst []byte, src []byte, sk *suite.SeshKeys) ([]byte, error) {
+		if !matchSniSan(ct.Sni, chain[0].DNSNames,
+			chain[0].Subject.CommonName) {
+			continue
+		}
 
-	/*var err error
+		if err := validateChainSignatures(chain, ct.SA); err != nil {
+			continue
+		}
 
-	err = x.basicCheck(sk)
-	if err != nil {
-		return nil, err
+		// Select SG
+		auxSG := selectSG(ct.SG, x.Info().KeyExchange)
+		if auxSG == 0 {
+			continue
+		}
+
+		// Select SA
+		auxSA := selectSA(ct.SA, x.Info().Auth, saSupport)
+		if auxSA == 0 {
+			continue
+		}
+
+		if chain[0].PublicKeyAlgorithm == x509.ECDSA {
+			if !ecdsaCertMatchSG(ct.SG, chain[0]) {
+				continue
+			}
+		}
+
+		selecto.Group = auxSG
+		selecto.SignatureAlgorithm = auxSA
+		selecto.Fingerprint = fp
+		break
 	}
 
-	pmsEnc := &aesParams{
-		key:       sk.Key,
-		ivOrNonce: sk.IV,
-		out:       make([]byte, 60, 100),
+	if len(selecto.Fingerprint) == 0 {
+		return nil
 	}
 
-	err = aesGCMEncrypt(pmsEnc)
-	fmt.Printf("PMSOUT: %x\n", pmsEnc.out)
-
-	pmsDec := &aesParams{
-		key:       sk.Key,
-		ivOrNonce: sk.IV,
-		data:      pmsEnc.out,
-	}
-
-	err1 := aesGCMDecrypt(pmsDec)
-	if err1 != nil {
-		fmt.Println("EPAPPP: ", err1)
-	}
-
-	fmt.Printf("PMSOUT: %s\n", pmsDec.out)*/
-	return nil, nil
-}
-
-func (x *xC02B) CipherNot(dst, src []byte, sk *suite.SeshKeys) ([]byte, error) {
-
-	/*var err error
-
-	err = x.basicCheck(sk)
-	if err != nil {
-		return nil, err
-	}
-
-	pms := &aesParams{
-		key:       sk.Key,
-		ivOrNonce: sk.IV,
-	}
-
-	err = aesGCMDecrypt(pms)
-	return pms.out, err*/
-	return nil, nil
+	return &selecto
 }
 
 func (x *xC02B) MacMe(data, hashKey []byte) ([]byte, error) {
-	return nil, fmt.Errorf("0xC02B Macintosh not implemented")
+	return nil, fmt.Errorf("Suite '%v' has AEAD protect mode", x.Name())
 }
 
-func (x *xC02B) HashMe(data []byte) ([]byte, error) {
-	return nil, fmt.Errorf("0xC02B HashMe not implemented")
+func (x *xC02B) NewCipherAEAD(key []byte, seed bool) (*stt.AncAEAD, error) {
+
+	var ancAEAD stt.AncAEAD
+
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return nil, err
+	}
+
+	ancAEAD.Cipher, err = cipher.NewGCM(block)
+	if err != nil {
+		return nil, err
+	}
+
+	if seed {
+		ancAEAD.NSeed, err = GenerateSZRandom(_AESGCM_EXP_NONCE_SZ)
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &ancAEAD, nil
 }
 
-func (x *xC02B) CertMe(ct *suite.CertCriteria) *suite.CertSelection {
-	return nil
+func (x *xC02B) UnprotectRec(dst, src []byte, sp *stt.Spec) ([]byte, error) {
+	return aesGCMOpen(dst, src, sp)
 }
 
-func (x *xC02B) basicCheck(sk *suite.SeshKeys) error {
-
-	if sk == nil {
-		return fmt.Errorf("nil SuiteContext(%v)", x.Name())
-	}
-
-	if len(sk.Key) != x.Info().KeySize {
-		return fmt.Errorf("invalid key size(%v)", x.Name())
-	}
-
-	if len(sk.IV) != x.Info().IVSize+_AESGCM_EXP_NONCE_SZ {
-		return fmt.Errorf("invalid Nonce size(%v)", x.Name())
-	}
-
-	return nil
+// dst, src, content-type, spec
+func (x *xC02B) ProtectRec(d, s []byte, c uint8, p *stt.Spec) ([]byte, error) {
+	return aesGCMSeal(d, s, c, p)
 }

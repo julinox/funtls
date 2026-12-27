@@ -72,44 +72,6 @@ func (x *x009E) Info() *stt.SuiteInfo {
 	}
 }
 
-// dst, src, content-type, spec
-func (x *x009E) ProtectRec(d, s []byte, c uint8, p *stt.Spec) ([]byte, error) {
-	return aesGCMSeal(d, s, c, p)
-}
-
-func (x *x009E) UnprotectRec(dst, src []byte, sp *stt.Spec) ([]byte, error) {
-	return aesGCMOpen(dst, src, sp)
-}
-
-func (x *x009E) NewCipherAEAD(key []byte, seed bool) (*stt.AncAEAD, error) {
-
-	var ancAEAD stt.AncAEAD
-
-	block, err := aes.NewCipher(key)
-	if err != nil {
-		return nil, err
-	}
-
-	ancAEAD.Cipher, err = cipher.NewGCM(block)
-	if err != nil {
-		return nil, err
-	}
-
-	if seed {
-		ancAEAD.NSeed, err = GenerateSZRandom(_AESGCM_EXP_NONCE_SZ)
-	}
-
-	if err != nil {
-		return nil, err
-	}
-
-	return &ancAEAD, nil
-}
-
-func (x *x009E) MacMe(data, hashKey []byte) ([]byte, error) {
-	return nil, fmt.Errorf("0x009E Macintosh not implemented")
-}
-
 func (x *x009E) CertMe(ct *stt.CertCriteria) *stt.CertSelection {
 
 	var selecto stt.CertSelection
@@ -162,4 +124,42 @@ func (x *x009E) CertMe(ct *stt.CertCriteria) *stt.CertSelection {
 	}
 
 	return &selecto
+}
+
+func (x *x009E) MacMe(data, hashKey []byte) ([]byte, error) {
+	return nil, fmt.Errorf("Suite '%v' has AEAD PMode", x.Name())
+}
+
+func (x *x009E) NewCipherAEAD(key []byte, seed bool) (*stt.AncAEAD, error) {
+
+	var ancAEAD stt.AncAEAD
+
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return nil, err
+	}
+
+	ancAEAD.Cipher, err = cipher.NewGCM(block)
+	if err != nil {
+		return nil, err
+	}
+
+	if seed {
+		ancAEAD.NSeed, err = GenerateSZRandom(_AESGCM_EXP_NONCE_SZ)
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &ancAEAD, nil
+}
+
+func (x *x009E) UnprotectRec(dst, src []byte, sp *stt.Spec) ([]byte, error) {
+	return aesGCMOpen(dst, src, sp)
+}
+
+// dst, src, content-type, spec
+func (x *x009E) ProtectRec(d, s []byte, c uint8, p *stt.Spec) ([]byte, error) {
+	return aesGCMSeal(d, s, c, p)
 }

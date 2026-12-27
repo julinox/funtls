@@ -1,6 +1,8 @@
 package ciphersuites
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/x509"
 	"fmt"
 	"strings"
@@ -80,58 +82,6 @@ func saToMapSA(sa []uint16) map[uint16]bool {
 
 	return mapa
 }
-
-// For TLS 1.2 theres available only 3 NIST curves: secp256r1,
-// secp384r1 and secp521r1 (yeah nice try secp224r1).
-// So, if the certificate contains an ECDSA key then it must supports
-// one, and only one 'secp' curve
-/*
-func ecGroupName(cert *x509.Certificate) uint16 {
-
-	if cert == nil || cert.PublicKeyAlgorithm != x509.ECDSA {
-		return names.NOGROUP
-	}
-
-	pubKey, ok := cert.PublicKey.(*ecdsa.PublicKey)
-	if !ok {
-		return names.NOGROUP
-	}
-
-	switch pubKey.Curve {
-	case elliptic.P256():
-		return names.SECP256R1
-	case elliptic.P384():
-		return names.SECP384R1
-	case elliptic.P521():
-		return names.SECP521R1
-	}
-
-	return names.NOGROUP
-}
-*/
-
-/*
-// Cert's EC-curve must be among SG list
-func sgMatchEcdsa(cert *x509.Certificate, sg []uint16) bool {
-
-	if cert == nil {
-		return false
-	}
-
-	groupName := ecGroupName(cert)
-	if groupName == names.NOGROUP {
-		return false
-	}
-
-	for _, g := range sg {
-		if groupName == g {
-			return true
-		}
-	}
-
-	return false
-}
-*/
 
 func checkEKU(eku []x509.ExtKeyUsage, ku x509.ExtKeyUsage) bool {
 
@@ -234,26 +184,54 @@ func rsaCertSignCheck(cert *x509.Certificate) bool {
 	return true
 }
 
-/*
 // Check cert requirements for TLS_*_ECDSA_* suites
-func ecdsaCertCheck(cert *x509.Certificate) bool {
-
-	if cert.PublicKeyAlgorithm != x509.ECDSA {
-		return false
-	}
+func ecdsaCertSignCheck(cert *x509.Certificate) bool {
 
 	if cert.KeyUsage&x509.KeyUsageDigitalSignature == 0 {
 		return false
 	}
 
-	groupName := ecGroupName(cert)
-	if groupName == names.NOGROUP {
+	if cert.PublicKeyAlgorithm != x509.ECDSA &&
+		cert.PublicKeyAlgorithm != x509.Ed25519 {
 		return false
 	}
 
 	return true
 }
-*/
+
+// Code point?
+func ecdsaCertMatchSG(sg []uint16, cert *x509.Certificate) bool {
+
+	var curveID uint16
+
+	if cert == nil || cert.PublicKeyAlgorithm != x509.ECDSA {
+		return false
+	}
+
+	pubKey, ok := cert.PublicKey.(*ecdsa.PublicKey)
+	if !ok {
+		return false
+	}
+
+	switch pubKey.Curve {
+	case elliptic.P256():
+		curveID = names.SECP256R1
+	case elliptic.P384():
+		curveID = names.SECP384R1
+	case elliptic.P521():
+		curveID = names.SECP521R1
+	default:
+		return false
+	}
+
+	for _, id := range sg {
+		if id == curveID {
+			return true
+		}
+	}
+
+	return false
+}
 
 // Match a group from the given list for a given ciphersuite
 // return 0 means no match

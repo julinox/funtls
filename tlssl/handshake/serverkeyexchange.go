@@ -160,7 +160,10 @@ func signOpts(sa uint16, hfn crypto.Hash) crypto.SignerOpts {
 	switch sa {
 	case names.RSA_PKCS1_SHA256,
 		names.RSA_PKCS1_SHA384,
-		names.RSA_PKCS1_SHA512:
+		names.RSA_PKCS1_SHA512,
+		names.ECDSA_SECP256R1_SHA256,
+		names.ECDSA_SECP384R1_SHA384,
+		names.ECDSA_SECP521R1_SHA512:
 		return hfn
 
 	case names.RSA_PSS_RSAE_SHA256,

@@ -133,7 +133,8 @@ func initTLSSuites(pk pki.CertPKI, lg *logrus.Logger) (mx.ModTLSSuite, error) {
 		//0x003D: cst.RsaAes256CbcSha256,
 		//0x0035: cst.RsaAes256CbcSha,
 		//0x006B: cst.DheRsaAes256CbcSha256,
-		0xC027: cst.EcdheRsaAes128CbcSha256,
+		//0xC027: cst.EcdheRsaAes128CbcSha256,
+		0xC02B: cst.EcdheEcdsaAes128GcmSha256,
 	}
 
 	tSuite, err = mx.NewModTLSSuite(lg)

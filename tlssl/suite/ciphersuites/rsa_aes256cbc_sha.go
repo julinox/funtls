@@ -73,56 +73,6 @@ func (x *x0035) Info() *stt.SuiteInfo {
 	}
 }
 
-func (x *x0035) ProtectRec(d, s []byte, c uint8, p *stt.Spec) ([]byte, error) {
-
-	helper := &csHelper{
-		csuite:      x,
-		spec:        p,
-		contentType: c,
-	}
-
-	switch p.ProtecMode {
-	case tlssl.PMODE_ETM:
-		return aesCBCEncryptETM(d, s, helper)
-	case tlssl.PMODE_MTE:
-		return aesCBCEncryptMTE(d, s, helper)
-	}
-
-	return nil, fmt.Errorf("unknow protec mode: %v", x.Name())
-}
-
-func (x *x0035) UnprotectRec(dst, src []byte, sp *stt.Spec) ([]byte, error) {
-
-	helper := &csHelper{
-		csuite: x,
-		spec:   sp,
-	}
-
-	switch sp.ProtecMode {
-	case tlssl.PMODE_ETM:
-		return aesCBCDecryptETM(dst, src, helper)
-	case tlssl.PMODE_MTE:
-		return aesCBCDecryptMTE(dst, src, helper)
-	}
-
-	return nil, fmt.Errorf("unknow protec mode: %v", x.Name())
-}
-
-func (x *x0035) NewCipherAEAD(key []byte, seed bool) (*stt.AncAEAD, error) {
-	return nil, fmt.Errorf("Suite '%v' is not AEAD", x.Name())
-}
-
-func (x *x0035) MacMe(data, hashKey []byte) ([]byte, error) {
-
-	if len(hashKey) != x.Info().KeySizeHMAC {
-		return nil, fmt.Errorf("invalid key size(%v)", x.Name())
-	}
-
-	hmacHash := hmac.New(sha1.New, hashKey)
-	hmacHash.Write(data)
-	return hmacHash.Sum(nil), nil
-}
-
 func (x *x0035) CertMe(ct *stt.CertCriteria) *stt.CertSelection {
 
 	var selecto stt.CertSelection
@@ -156,4 +106,54 @@ func (x *x0035) CertMe(ct *stt.CertCriteria) *stt.CertSelection {
 	}
 
 	return &selecto
+}
+
+func (x *x0035) MacMe(data, hashKey []byte) ([]byte, error) {
+
+	if len(hashKey) != x.Info().KeySizeHMAC {
+		return nil, fmt.Errorf("invalid key size(%v)", x.Name())
+	}
+
+	hmacHash := hmac.New(sha1.New, hashKey)
+	hmacHash.Write(data)
+	return hmacHash.Sum(nil), nil
+}
+
+func (x *x0035) NewCipherAEAD(key []byte, seed bool) (*stt.AncAEAD, error) {
+	return nil, fmt.Errorf("Suite '%v' is not AEAD", x.Name())
+}
+
+func (x *x0035) UnprotectRec(dst, src []byte, sp *stt.Spec) ([]byte, error) {
+
+	helper := &csHelper{
+		csuite: x,
+		spec:   sp,
+	}
+
+	switch sp.ProtecMode {
+	case tlssl.PMODE_ETM:
+		return aesCBCDecryptETM(dst, src, helper)
+	case tlssl.PMODE_MTE:
+		return aesCBCDecryptMTE(dst, src, helper)
+	}
+
+	return nil, fmt.Errorf("unknow protec mode: %v", x.Name())
+}
+
+func (x *x0035) ProtectRec(d, s []byte, c uint8, p *stt.Spec) ([]byte, error) {
+
+	helper := &csHelper{
+		csuite:      x,
+		spec:        p,
+		contentType: c,
+	}
+
+	switch p.ProtecMode {
+	case tlssl.PMODE_ETM:
+		return aesCBCEncryptETM(d, s, helper)
+	case tlssl.PMODE_MTE:
+		return aesCBCEncryptMTE(d, s, helper)
+	}
+
+	return nil, fmt.Errorf("unknow protec mode: %v", x.Name())
 }

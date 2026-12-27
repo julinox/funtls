@@ -2,7 +2,6 @@ package keyexchange
 
 import (
 	"crypto"
-	"fmt"
 
 	"github.com/julinox/funtls/tlssl/names"
 )
@@ -23,6 +22,7 @@ var SignAlgoECDSASupport = map[uint16]bool{
 	names.ECDSA_SECP256R1_SHA256: true,
 	names.ECDSA_SECP384R1_SHA384: true,
 	names.ECDSA_SECP521R1_SHA512: true,
+	names.ED25519:                true,
 }
 
 var SignAlgoED25519Support = map[uint16]bool{
@@ -67,6 +67,7 @@ func HashFN(sa uint16) crypto.Hash {
 	return 0
 }
 
+/*
 func Hasher(data []byte, fn crypto.Hash) ([]byte, error) {
 
 	switch fn {
@@ -78,3 +79,4 @@ func Hasher(data []byte, fn crypto.Hash) ([]byte, error) {
 
 	return nil, nil
 }
+*/
