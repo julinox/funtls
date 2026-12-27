@@ -288,9 +288,11 @@ func cm1(crit *stt.CertCriteria, chain []*x509.Certificate) bool {
 		return false
 	}
 
-	if !checkEKU(chain[0].ExtKeyUsage, x509.ExtKeyUsageAny) &&
-		!checkEKU(chain[0].ExtKeyUsage, x509.ExtKeyUsageServerAuth) {
-		return false
+	if !crit.BypassEKU {
+		if !checkEKU(chain[0].ExtKeyUsage, x509.ExtKeyUsageAny) &&
+			!checkEKU(chain[0].ExtKeyUsage, x509.ExtKeyUsageServerAuth) {
+			return false
+		}
 	}
 
 	if !matchSniSan(crit.Sni, chain[0].DNSNames,

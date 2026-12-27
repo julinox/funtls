@@ -68,9 +68,10 @@ func (x *xServerHello) Handle() error {
 
 	// Select Cipher Suite
 	certCritera := &suite.CertCriteria{
-		SG:  getSupportedGroups(msgHello),
-		SA:  getSignatureAlgorithms(msgHello),
-		Sni: getServerNameIndication(msgHello),
+		SG:        getSupportedGroups(msgHello),
+		SA:        getSignatureAlgorithms(msgHello),
+		Sni:       getServerNameIndication(msgHello),
+		BypassEKU: x.tCtx.OptBypassEKU,
 	}
 
 	for _, csc := range msgHello.CipherSuites {

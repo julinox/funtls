@@ -32,6 +32,7 @@ const (
 
 type TLSContext struct {
 	OptClientAuth bool
+	OptBypassEKU  bool
 	CertPKI       pki.CertPKI
 	Lg            *logrus.Logger
 	TLSSuite      mx.ModTLSSuite

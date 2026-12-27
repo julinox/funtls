@@ -51,9 +51,10 @@ type SuiteInfo struct {
 }
 
 type CertCriteria struct {
-	SG  []uint16
-	SA  []uint16
-	Sni []string
+	BypassEKU bool
+	SG        []uint16
+	SA        []uint16
+	Sni       []string
 }
 
 type CertSelection struct {

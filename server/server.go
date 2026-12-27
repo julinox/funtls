@@ -32,6 +32,7 @@ type FunTLSCfg struct {
 	Logger           *logrus.Logger
 	Certos           []*pki.CertPath
 	DisableETM       bool
+	BypassEKU        bool
 	// Only use this cipher suite
 	ForceSuite uint16
 }
@@ -80,6 +81,7 @@ func FunTLServe(cfg *FunTLSCfg) (net.Listener, error) {
 
 	fun.tCtx.Exts = initExtensions(cfg.DisableETM, fun.tCtx.Lg)
 	fun.tCtx.OptClientAuth = initClientAuthOpt()
+	fun.tCtx.OptBypassEKU = cfg.BypassEKU
 	auxLport := os.Getenv(_ENV_LISTENING_PORT_)
 	if auxLport != "" {
 		cfg.ListeningPort = auxLport

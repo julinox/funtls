@@ -50,6 +50,7 @@ func main() {
 		},
 		ForceSuite: 0x009E,
 		//DisableETM: true,
+		//BypassEKU: true,
 	})
 
 	if err != nil {
