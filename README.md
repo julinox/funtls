@@ -124,8 +124,10 @@ func main() {
 
 ```text
 $ openssl s_client -connect localhost:4433 -tls1_2 -cipher ECDHE-ECDSA-AES128-GCM-SHA256
-...
-Protocol  : TLSv1.2
-Cipher    : ECDHE-ECDSA-AES128-GCM-SHA256
-Verify return code: 0 (ok)
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
 
