@@ -6,3 +6,4 @@ pki*/
 *.pem
 *.py
 tester/
+cmd/selfsigned*
