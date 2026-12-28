@@ -5,5 +5,4 @@ pki*/
 *.key
 *.pem
 *.py
-cmd/
 tester/
